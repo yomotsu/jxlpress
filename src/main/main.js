@@ -7,9 +7,9 @@ const fsp = require( 'node:fs/promises' );
 const os = require( 'node:os' );
 const path = require( 'node:path' );
 const { fileURLToPath } = require( 'node:url' );
-const { buildArgs, DEFAULT_OPTIONS, NATIVE_EXTENSIONS, DECODED_EXTENSIONS, HEIF_EXTENSIONS } = require( '../shared/cjxl-args.mjs' );
-const { decodeHeif, toPam, readHeifMetadata, resetExifOrientation, nclxToColorSpace } = require( '../shared/heif.mjs' );
-const { extractWebpExif } = require( '../shared/webp-exif.mjs' );
+const { DEFAULT_OPTIONS, NATIVE_EXTENSIONS, DECODED_EXTENSIONS, HEIF_EXTENSIONS } = require( '../shared/cjxl-args.mjs' );
+const { decodeHeif } = require( '../shared/heif.mjs' );
+const { prepareEncode } = require( '../shared/prepare-encode.mjs' );
 const { parseUriList, parsePlistStrings } = require( './clipboard-paths.js' );
 const { checkForUpdate, isAllowedReleaseUrl } = require( './update-check.js' );
 
@@ -871,78 +871,47 @@ function resolveOutputPath( inputPath, outputDir, conflict ) {
 // Encodes input → output. pngBytes is set for formats decoded by the renderer.
 async function encode( { input, output, options, cjxlPath, pngBytes, jobId } ) {
 
-	let source = input;
-	let exifPath = null;
-	let iccPath = null;
-	let colorSpace = null;
 	let tempDir = null;
 	const extension = path.extname( input ).toLowerCase();
 	const heifInput = HEIF_EXTENSIONS.includes( extension );
 
 	try {
 
-		if ( pngBytes || heifInput ) {
+		const needsSourceBytes = pngBytes ? extension === '.webp' : heifInput;
+		const bytes = needsSourceBytes ? await fsp.readFile( input ) : null;
+		const { files, args: preparedArgs } = await prepareEncode( {
+			inputName: input,
+			bytes,
+			pngBytes,
+			options,
+			outputName: 'output.jxl',
+		} );
+
+		if ( files.size > 0 ) {
 
 			tempDir = await fsp.mkdtemp( path.join( os.tmpdir(), 'jxlpress-' ) );
+			for ( const [ name, fileBytes ] of files ) {
 
-		}
-
-		if ( pngBytes ) {
-
-			source = path.join( tempDir, 'input.png' );
-			await fsp.writeFile( source, pngBytes );
-
-			// Decoding through a canvas drops metadata, so carry EXIF over by hand.
-
-			const exif = extension === '.webp' ? extractWebpExif( await fsp.readFile( input ) ) : null;
-			if ( exif ) {
-
-				exifPath = path.join( tempDir, 'exif.bin' );
-				await fsp.writeFile( exifPath, exif );
-
-			}
-
-		} else if ( heifInput ) {
-
-			const inputBytes = await fsp.readFile( input );
-			let decoded;
-
-			try {
-
-				decoded = await decodeHeif( inputBytes );
-
-			} catch ( error ) {
-
-				const formatName = extension === '.heic' ? 'HEIC' : 'HEIF';
-				throw new Error( `${ formatName } のデコードに失敗しました: ${ error.message }` );
-
-			}
-
-			const metadata = readHeifMetadata( inputBytes );
-			source = path.join( tempDir, 'input.pam' );
-			await fsp.writeFile( source, toPam( decoded ) );
-
-			if ( metadata.icc ) {
-
-				iccPath = path.join( tempDir, 'icc.bin' );
-				await fsp.writeFile( iccPath, metadata.icc );
-
-			} else {
-
-				colorSpace = nclxToColorSpace( metadata.nclx );
-
-			}
-
-			if ( metadata.exif ) {
-
-				exifPath = path.join( tempDir, 'exif.bin' );
-				await fsp.writeFile( exifPath, resetExifOrientation( metadata.exif ) );
+				await fsp.writeFile( path.join( tempDir, name ), fileBytes );
 
 			}
 
 		}
 
-		const args = buildArgs( source, output, options, { sourcePath: input, exifPath, iccPath, colorSpace } );
+		const args = preparedArgs.map( ( arg, index ) => {
+
+			if ( index === 0 ) return files.has( arg ) ? path.join( tempDir, arg ) : input;
+			if ( index === 1 ) return output;
+			if ( files.has( arg ) ) return path.join( tempDir, arg );
+
+			return arg.replace( /^(exif|icc_pathname)=(.+)$/, ( match, key, name ) => {
+
+				if ( ! files.has( name ) ) return match;
+				return `${ key }=${ path.join( tempDir, name ) }`;
+
+			} );
+
+		} );
 		const started = Date.now();
 		const result = await run( cjxlPath, args, jobId );
 		const elapsed = Date.now() - started;
