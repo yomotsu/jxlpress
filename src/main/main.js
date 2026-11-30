@@ -10,6 +10,7 @@ const { fileURLToPath } = require( 'node:url' );
 const { DEFAULT_OPTIONS, NATIVE_EXTENSIONS, DECODED_EXTENSIONS, HEIF_EXTENSIONS } = require( '../shared/cjxl-args.mjs' );
 const { decodeHeif } = require( '../shared/heif.mjs' );
 const { prepareEncode } = require( '../shared/prepare-encode.mjs' );
+const { resolveOutputName } = require( '../shared/output-names.mjs' );
 const { parseUriList, parsePlistStrings } = require( './clipboard-paths.js' );
 const { checkForUpdate, isAllowedReleaseUrl } = require( './update-check.js' );
 
@@ -849,22 +850,13 @@ const reservedOutputs = new Set();
 function resolveOutputPath( inputPath, outputDir, conflict ) {
 
 	const dir = outputDir || path.dirname( inputPath );
-	const base = path.basename( inputPath, path.extname( inputPath ) );
-	let candidate = path.join( dir, `${ base }.jxl` );
+	const outputName = resolveOutputName( inputPath, {
+		exists: ( name ) => fs.existsSync( path.join( dir, name ) ),
+		reserved: { has: ( name ) => reservedOutputs.has( path.join( dir, name ) ) },
+		conflict,
+	} );
 
-	if ( ! reservedOutputs.has( candidate ) ) {
-
-		if ( conflict === 'overwrite' || ! fs.existsSync( candidate ) ) return candidate;
-		if ( conflict === 'skip' ) return null;
-
-	}
-
-	for ( let i = 1; ; i ++ ) {
-
-		candidate = path.join( dir, `${ base }-${ i }.jxl` );
-		if ( ! reservedOutputs.has( candidate ) && ! fs.existsSync( candidate ) ) return candidate;
-
-	}
+	return outputName === null ? null : path.join( dir, outputName );
 
 }
 
