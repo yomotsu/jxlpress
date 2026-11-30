@@ -322,7 +322,6 @@ function renderSettings( skipControl = null ) {
 	elements.outputDir.textContent = settings.outputDir ? `\u200E${ settings.outputDir }\u200E` : '未選択';
 	elements.outputDir.title = settings.outputDir || '';
 	elements.outputModeRow.hidden = settings.outputMode !== 'folder';
-	updateSaveZipButton();
 
 }
 
@@ -333,6 +332,7 @@ function handleSettingInput( event ) {
 	settings = { ...settings, [ key ]: readSettingValue( control ) };
 
 	renderSettings( control.type === 'number' ? control : null );
+	if ( key === 'outputMode' ) updateSaveZipButton();
 	saveSettings();
 
 }
@@ -472,7 +472,6 @@ function renderRow( item ) {
 	reveal.title = features.revealTitle;
 	reveal.textContent = features.revealIcon;
 	remove.disabled = item.status === 'running';
-	updateSaveZipButton();
 
 }
 
@@ -752,6 +751,7 @@ function updateCjxlState() {
 	elements.engineError.hidden = found;
 	for ( const item of rows.values() ) renderRow( item );
 	refreshEmptyState();
+	updateSummary();
 
 }
 
@@ -1619,7 +1619,9 @@ function setupEvents() {
 
 		event.preventDefault();
 		elements.dropZone.classList.remove( 'dragging' );
-		const paths = await window.api.pathsFromDrop( event.dataTransfer );
+		const files = [ ...event.dataTransfer.files ];
+		const entries = features.dropEntries ? [ ...event.dataTransfer.items ].map( ( item ) => item.webkitGetAsEntry && item.webkitGetAsEntry() ).filter( Boolean ) : null;
+		const paths = await window.api.pathsFromDrop( files, entries );
 		await addPaths( paths );
 
 	} );
