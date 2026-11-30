@@ -1,17 +1,33 @@
 'use strict';
 
 let libheif = null;
-
-function getLibheif() {
-
-	if ( libheif === null ) libheif = require( 'libheif-js/wasm-bundle' );
-	return libheif;
-
-}
+let libheifPromise = null;
 
 async function decodeHeif( buffer ) {
 
-	const { HeifDecoder } = getLibheif();
+	if ( libheif === null ) {
+
+		if ( libheifPromise === null ) {
+
+			libheifPromise = import( 'libheif-js/wasm-bundle.js' ).then( ( { default: loadedLibheif } ) => {
+
+				libheif = loadedLibheif;
+				return libheif;
+
+			} ).catch( ( error ) => {
+
+				libheifPromise = null;
+				throw error;
+
+			} );
+
+		}
+
+		await libheifPromise;
+
+	}
+
+	const { HeifDecoder } = libheif;
 	const decoder = new HeifDecoder();
 	const images = decoder.decode( buffer );
 
@@ -54,7 +70,7 @@ async function decodeHeif( buffer ) {
 
 					}
 
-					resolve( Buffer.from( result.data ) );
+					resolve( new Uint8Array( result.data ) );
 
 				} );
 
@@ -69,7 +85,7 @@ async function decodeHeif( buffer ) {
 		if ( rgba.length !== width * height * 4 ) throw new Error( 'RGBA ピクセルのサイズが不正です。' );
 		if ( hasAlpha ) return { width, height, hasAlpha, pixels: rgba };
 
-		const pixels = Buffer.allocUnsafe( width * height * 3 );
+		const pixels = new Uint8Array( width * height * 3 );
 		for ( let source = 0, targetOffset = 0; source < rgba.length; source += 4, targetOffset += 3 ) {
 
 			pixels[ targetOffset ] = rgba[ source ];
@@ -92,9 +108,40 @@ function toPam( decoded ) {
 
 	const channels = decoded.hasAlpha ? 4 : 3;
 	const tupleType = decoded.hasAlpha ? 'RGB_ALPHA' : 'RGB';
-	const header = Buffer.from( `P7\nWIDTH ${ decoded.width }\nHEIGHT ${ decoded.height }\nDEPTH ${ channels }\nMAXVAL 255\nTUPLTYPE ${ tupleType }\nENDHDR\n`, 'ascii' );
+	const header = new TextEncoder().encode( `P7\nWIDTH ${ decoded.width }\nHEIGHT ${ decoded.height }\nDEPTH ${ channels }\nMAXVAL 255\nTUPLTYPE ${ tupleType }\nENDHDR\n` );
 
-	return Buffer.concat( [ header, Buffer.from( decoded.pixels ) ] );
+	return concatBytes( [ header, decoded.pixels ] );
+
+}
+
+function concatBytes( parts ) {
+
+	const length = parts.reduce( ( total, part ) => total + part.length, 0 );
+	const result = new Uint8Array( length );
+	let offset = 0;
+
+	for ( const part of parts ) {
+
+		result.set( part, offset );
+		offset += part.length;
+
+	}
+
+	return result;
+
+}
+
+function asciiEquals( bytes, offset, value ) {
+
+	if ( offset < 0 || offset + value.length > bytes.length ) return false;
+
+	for ( let index = 0; index < value.length; index ++ ) {
+
+		if ( bytes[ offset + index ] !== value.charCodeAt( index ) ) return false;
+
+	}
+
+	return true;
 
 }
 
@@ -123,8 +170,8 @@ function readBoxes( buffer, start, end ) {
 
 	while ( offset + 8 <= end ) {
 
-		const size32 = buffer.readUInt32BE( offset );
-		const type = buffer.toString( 'ascii', offset + 4, offset + 8 );
+		const size32 = readUInt( buffer, offset, 4 );
+		const type = String.fromCharCode( ...buffer.subarray( offset + 4, offset + 8 ) );
 		let headerSize = 8;
 		let size = size32;
 
@@ -185,7 +232,7 @@ function parseExifItemId( buffer, box ) {
 		const itemIdSize = entryVersion === 2 ? 2 : 4;
 		const itemId = readUInt( buffer, itemIdOffset, itemIdSize );
 		const itemTypeOffset = itemIdOffset + itemIdSize + 2;
-		if ( itemId !== null && itemTypeOffset + 4 <= entry.end && buffer.toString( 'ascii', itemTypeOffset, itemTypeOffset + 4 ) === 'Exif' ) return itemId;
+		if ( itemId !== null && itemTypeOffset + 4 <= entry.end && asciiEquals( buffer, itemTypeOffset, 'Exif' ) ) return itemId;
 
 	}
 
@@ -281,19 +328,19 @@ function readItemData( buffer, extents ) {
 
 	}
 
-	return Buffer.concat( parts );
+	return concatBytes( parts );
 
 }
 
 function parseColorProperty( buffer, box ) {
 
 	if ( ! box || box.dataStart + 4 > box.end ) return null;
-	const colourType = buffer.toString( 'ascii', box.dataStart, box.dataStart + 4 );
+	const colourType = String.fromCharCode( ...buffer.subarray( box.dataStart, box.dataStart + 4 ) );
 	const dataStart = box.dataStart + 4;
 
 	if ( colourType === 'prof' || colourType === 'rICC' ) {
 
-		return dataStart < box.end ? { icc: Buffer.from( buffer.subarray( dataStart, box.end ) ), nclx: null } : null;
+		return dataStart < box.end ? { icc: new Uint8Array( buffer.subarray( dataStart, box.end ) ), nclx: null } : null;
 
 	}
 
@@ -301,9 +348,9 @@ function parseColorProperty( buffer, box ) {
 	return {
 		icc: null,
 		nclx: {
-			primaries: buffer.readUInt16BE( dataStart ),
-			transfer: buffer.readUInt16BE( dataStart + 2 ),
-			matrix: buffer.readUInt16BE( dataStart + 4 ),
+			primaries: readUInt( buffer, dataStart, 2 ),
+			transfer: readUInt( buffer, dataStart + 2, 2 ),
+			matrix: readUInt( buffer, dataStart + 4, 2 ),
 			fullRange: ( buffer[ dataStart + 6 ] & 0x80 ) !== 0,
 		},
 	};
@@ -368,7 +415,7 @@ function parsePrimaryColor( buffer, iprp, primaryItemId ) {
 function readHeifMetadata( input ) {
 
 	const result = { exif: null, icc: null, nclx: null };
-	const buffer = Buffer.isBuffer( input ) ? input : Buffer.from( input || [] );
+	const buffer = input instanceof Uint8Array ? input : new Uint8Array( input || [] );
 
 	try {
 
@@ -383,9 +430,9 @@ function readHeifMetadata( input ) {
 
 		if ( exifData && exifData.length >= 4 ) {
 
-			const tiffOffset = exifData.readUInt32BE( 0 );
+			const tiffOffset = readUInt( exifData, 0, 4 );
 			const start = 4 + tiffOffset;
-			if ( start >= 4 && start < exifData.length ) result.exif = Buffer.from( exifData.subarray( start ) );
+			if ( start >= 4 && start < exifData.length ) result.exif = new Uint8Array( exifData.subarray( start ) );
 
 		}
 
@@ -405,14 +452,14 @@ function readHeifMetadata( input ) {
 
 function resetExifOrientation( tiff ) {
 
-	const copy = Buffer.from( tiff );
+	const copy = new Uint8Array( tiff || [] );
 	if ( copy.length < 8 ) return copy;
-	const byteOrder = copy.toString( 'ascii', 0, 2 );
-	const littleEndian = byteOrder === 'II';
-	if ( ! littleEndian && byteOrder !== 'MM' ) return copy;
-	const read16 = littleEndian ? ( offset ) => copy.readUInt16LE( offset ) : ( offset ) => copy.readUInt16BE( offset );
-	const read32 = littleEndian ? ( offset ) => copy.readUInt32LE( offset ) : ( offset ) => copy.readUInt32BE( offset );
-	const write16 = littleEndian ? ( offset, value ) => copy.writeUInt16LE( value, offset ) : ( offset, value ) => copy.writeUInt16BE( value, offset );
+	const littleEndian = asciiEquals( copy, 0, 'II' );
+	if ( ! littleEndian && ! asciiEquals( copy, 0, 'MM' ) ) return copy;
+	const dataView = new DataView( copy.buffer, copy.byteOffset, copy.byteLength );
+	const read16 = ( offset ) => dataView.getUint16( offset, littleEndian );
+	const read32 = ( offset ) => dataView.getUint32( offset, littleEndian );
+	const write16 = ( offset, value ) => dataView.setUint16( offset, value, littleEndian );
 
 	if ( read16( 2 ) !== 42 ) return copy;
 	const ifdOffset = read32( 4 );
@@ -449,4 +496,4 @@ function nclxToColorSpace( nclx ) {
 
 }
 
-module.exports = { decodeHeif, toPam, readHeifMetadata, resetExifOrientation, nclxToColorSpace };
+export { decodeHeif, toPam, readHeifMetadata, resetExifOrientation, nclxToColorSpace };

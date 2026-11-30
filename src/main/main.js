@@ -7,8 +7,9 @@ const fsp = require( 'node:fs/promises' );
 const os = require( 'node:os' );
 const path = require( 'node:path' );
 const { fileURLToPath } = require( 'node:url' );
-const { buildArgs, DEFAULT_OPTIONS, NATIVE_EXTENSIONS, DECODED_EXTENSIONS, HEIF_EXTENSIONS } = require( './cjxl-args.js' );
-const { decodeHeif, toPam, readHeifMetadata, resetExifOrientation, nclxToColorSpace } = require( './heif.js' );
+const { buildArgs, DEFAULT_OPTIONS, NATIVE_EXTENSIONS, DECODED_EXTENSIONS, HEIF_EXTENSIONS } = require( '../shared/cjxl-args.mjs' );
+const { decodeHeif, toPam, readHeifMetadata, resetExifOrientation, nclxToColorSpace } = require( '../shared/heif.mjs' );
+const { extractWebpExif } = require( '../shared/webp-exif.mjs' );
 const { parseUriList, parsePlistStrings } = require( './clipboard-paths.js' );
 const { checkForUpdate, isAllowedReleaseUrl } = require( './update-check.js' );
 
@@ -798,34 +799,6 @@ function queueThumbnail( filePath ) {
 
 }
 
-// Returns the raw EXIF payload (starting at the TIFF header) of a WebP file, or null.
-function extractWebpExif( buffer ) {
-
-	if ( buffer.length < 12 || buffer.toString( 'ascii', 0, 4 ) !== 'RIFF' || buffer.toString( 'ascii', 8, 12 ) !== 'WEBP' ) return null;
-
-	let offset = 12;
-
-	while ( offset + 8 <= buffer.length ) {
-
-		const type = buffer.toString( 'ascii', offset, offset + 4 );
-		const size = buffer.readUInt32LE( offset + 4 );
-
-		if ( type === 'EXIF' ) {
-
-			let exif = buffer.subarray( offset + 8, offset + 8 + size );
-			if ( exif.toString( 'ascii', 0, 6 ) === 'Exif\0\0' ) exif = exif.subarray( 6 );
-			return exif;
-
-		}
-
-		offset += 8 + size + ( size % 2 );
-
-	}
-
-	return null;
-
-}
-
 async function expandPaths( inputPaths ) {
 
 	const files = [];
@@ -917,7 +890,7 @@ async function encode( { input, output, options, cjxlPath, pngBytes, jobId } ) {
 		if ( pngBytes ) {
 
 			source = path.join( tempDir, 'input.png' );
-			await fsp.writeFile( source, Buffer.from( pngBytes ) );
+			await fsp.writeFile( source, pngBytes );
 
 			// Decoding through a canvas drops metadata, so carry EXIF over by hand.
 

@@ -147,4 +147,4 @@ function buildArgs( inputPath, outputPath, userOptions, { sourcePath = inputPath
 
 }
 
-module.exports = { buildArgs, splitArgs, DEFAULT_OPTIONS, NATIVE_EXTENSIONS, DECODED_EXTENSIONS, HEIF_EXTENSIONS };
+export { buildArgs, splitArgs, DEFAULT_OPTIONS, NATIVE_EXTENSIONS, DECODED_EXTENSIONS, HEIF_EXTENSIONS };

@@ -2,7 +2,7 @@
 
 const test = require( 'node:test' );
 const assert = require( 'node:assert' );
-const { buildArgs, splitArgs, DEFAULT_OPTIONS, HEIF_EXTENSIONS } = require( '../src/main/cjxl-args.js' );
+const { buildArgs, splitArgs, DEFAULT_OPTIONS, HEIF_EXTENSIONS } = require( '../src/shared/cjxl-args.mjs' );
 
 test( 'distance and effort for PNG', () => {
 

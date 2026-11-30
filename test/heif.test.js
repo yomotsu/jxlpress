@@ -4,7 +4,7 @@ const test = require( 'node:test' );
 const assert = require( 'node:assert' );
 const fs = require( 'node:fs/promises' );
 const path = require( 'node:path' );
-const { decodeHeif, toPam, readHeifMetadata, resetExifOrientation, nclxToColorSpace } = require( '../src/main/heif.js' );
+const { decodeHeif, toPam, readHeifMetadata, resetExifOrientation, nclxToColorSpace } = require( '../src/shared/heif.mjs' );
 
 const fixturePath = path.join( __dirname, 'fixtures', 'p3-exif.heic' );
 
@@ -42,7 +42,8 @@ function makeOrientationTiff( littleEndian, orientation = 6 ) {
 
 function readOrientation( buffer, littleEndian ) {
 
-	return littleEndian ? buffer.readUInt16LE( 18 ) : buffer.readUInt16BE( 18 );
+	const bytes = Buffer.from( buffer );
+	return littleEndian ? bytes.readUInt16LE( 18 ) : bytes.readUInt16BE( 18 );
 
 }
 
@@ -62,7 +63,8 @@ test( 'writes the decoded pixels in a PAM header', async () => {
 
 	const source = await fs.readFile( fixturePath );
 	const pam = toPam( await decodeHeif( source ) );
-	const header = pam.subarray( 0, pam.indexOf( Buffer.from( 'ENDHDR\n' ) ) + 7 ).toString( 'ascii' );
+	const bytes = Buffer.from( pam );
+	const header = bytes.subarray( 0, bytes.indexOf( Buffer.from( 'ENDHDR\n' ) ) + 7 ).toString( 'ascii' );
 
 	assert.match( header, /^P7\nWIDTH 64\nHEIGHT 48\nDEPTH [34]\nMAXVAL 255\nTUPLTYPE (?:RGB|RGB_ALPHA)\nENDHDR\n$/ );
 
@@ -74,8 +76,9 @@ test( 'reads ICC and EXIF metadata from the HEIC fixture', async () => {
 	const metadata = readHeifMetadata( source );
 
 	assert.ok( metadata.icc );
-	const iccText = metadata.icc.toString( 'latin1' );
-	const utf16le = metadata.icc.toString( 'utf16le' );
+	const iccBytes = Buffer.from( metadata.icc );
+	const iccText = iccBytes.toString( 'latin1' );
+	const utf16le = iccBytes.toString( 'utf16le' );
 	const swapped = Buffer.from( metadata.icc );
 	for ( let index = 0; index + 1 < swapped.length; index += 2 ) {
 
@@ -87,8 +90,25 @@ test( 'reads ICC and EXIF metadata from the HEIC fixture', async () => {
 
 	assert.ok( iccText.includes( 'Display P3' ) || utf16le.includes( 'Display P3' ) || swapped.toString( 'utf16le' ).includes( 'Display P3' ) );
 	assert.ok( metadata.exif );
-	assert.ok( metadata.exif.subarray( 0, 4 ).equals( Buffer.from( [ 0x4d, 0x4d, 0, 0x2a ] ) ) || metadata.exif.subarray( 0, 4 ).equals( Buffer.from( [ 0x49, 0x49, 0x2a, 0 ] ) ) );
-	assert.ok( metadata.exif.includes( Buffer.from( 'TestArtist', 'ascii' ) ) );
+	assert.ok( Buffer.from( metadata.exif.subarray( 0, 4 ) ).equals( Buffer.from( [ 0x4d, 0x4d, 0, 0x2a ] ) ) || Buffer.from( metadata.exif.subarray( 0, 4 ) ).equals( Buffer.from( [ 0x49, 0x49, 0x2a, 0 ] ) ) );
+	assert.ok( Buffer.from( metadata.exif ).includes( Buffer.from( 'TestArtist', 'ascii' ) ) );
+
+} );
+
+test( 'toPam returns a Uint8Array', () => {
+
+	assert.ok( toPam( { width: 1, height: 1, hasAlpha: false, pixels: new Uint8Array( 3 ) } ) instanceof Uint8Array );
+
+} );
+
+test( 'readHeifMetadata accepts a plain Uint8Array', async () => {
+
+	const source = await fs.readFile( fixturePath );
+	const bufferMetadata = readHeifMetadata( source );
+	const uint8Metadata = readHeifMetadata( new Uint8Array( source ) );
+
+	assert.deepStrictEqual( Buffer.from( uint8Metadata.exif ), Buffer.from( bufferMetadata.exif ) );
+	assert.deepStrictEqual( Buffer.from( uint8Metadata.icc ), Buffer.from( bufferMetadata.icc ) );
 
 } );
 
@@ -144,7 +164,7 @@ test( 'leaves TIFF without Orientation unchanged', () => {
 	tiff.writeUInt16LE( 0, 8 );
 	tiff.writeUInt32LE( 0, 10 );
 
-	assert.deepStrictEqual( resetExifOrientation( tiff ), tiff );
+	assert.deepStrictEqual( Buffer.from( resetExifOrientation( tiff ) ), tiff );
 
 } );
 
