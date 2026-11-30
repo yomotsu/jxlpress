@@ -3,3 +3,4 @@ dist/
 vendor/cjxl/*/
 .fetch-cjxl-*/
 .build-cjxl/
+.build-cjxl-wasm/
