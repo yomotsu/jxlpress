@@ -175,8 +175,9 @@ features: {
 	revealIcon: '↗',                      // web: '↓'
 	webNotice: false,                     // ブラウザ版の説明・ネイティブ版リンク・ライセンスリンク
 	concurrency: null,                    // 並列数の上書き。null なら従来の floor( cpus / 2 )
+	dropEntries: false,                   // drop 時に webkitGetAsEntry() のエントリも渡す（web: true）
 },
-pathsFromDrop( dataTransfer ): Promise<string[]>   // ネイティブ: files → webUtils.getPathForFile
+pathsFromDrop( files: File[], entries: FileSystemEntry[] | null ): Promise<string[]>   // ネイティブ: files → webUtils.getPathForFile（DataTransfer は contextBridge を越えられないため、renderer が同期的に取り出して渡す）
 discard( outputs: string[] ): Promise<void>        // ネイティブ: 何もしない
 saveZip( outputs: string[] ): Promise<void>        // web のみ
 ```
@@ -196,11 +197,11 @@ export function normalizeOutputMode( saved, outputModes ): string   // saved が
   - `renderer.js`:
     - `initialize`: `settings.outputMode = normalizeOutputMode( saved.outputMode, window.api.features.outputModes )`、`concurrency = window.api.features.concurrency ?? Math.max( 1, Math.floor( cpuCount / 2 ) )`。`features.updateCheck` が false なら `checkForUpdate` を呼ばない。`threadsOption` / `webNotice` で要素の表示切替。
     - 「元と同じ場所」以外で `outputDir` 必須チェックは `outputMode === 'folder'` のときだけ（現行どおり）。`download` モードの `convert` には `outputDir: ''` を渡し、web 側が `outputMode` を見られるよう `job.outputMode` を追加で渡す。
-    - drop ハンドラを `const paths = await window.api.pathsFromDrop( event.dataTransfer );` に変更。
+    - drop ハンドラで `files = [ ...event.dataTransfer.files ]` と、`features.dropEntries` が true のときだけ `entries = [ ...event.dataTransfer.items ].map( ( item ) => item.webkitGetAsEntry && item.webkitGetAsEntry() ).filter( Boolean )`（それ以外は null）を await より前に同期的に取り出し、`window.api.pathsFromDrop( files, entries )` を呼ぶ。
     - `renderRow`: `reveal.hidden = item.status !== 'done' || ! item.output || item.revealable === false`、`reveal.title = features.revealTitle`、`reveal.textContent = features.revealIcon`。`dir` は `item.displayDir ?? parentPath( item.path )`。
     - `removeItem` と `convertItems` の再変換時に旧 `item.output` を `window.api.discard( [ output ] )`。
     - `save-zip`: `features.zip && outputMode === 'download'` かつ `done` かつ `item.output` のある行が 1 つ以上で表示。押下で `window.api.saveZip( outputs )`。
-  - `preload.js`: 上記ネイティブ値の `features`、`pathsFromDrop: async ( dataTransfer ) => [ ...dataTransfer.files ].map( ( file ) => webUtils.getPathForFile( file ) ).filter( Boolean )`、`discard: async () => {}`。
+  - `preload.js`: 上記ネイティブ値の `features`、`pathsFromDrop: async ( files ) => files.map( ( file ) => webUtils.getPathForFile( file ) ).filter( Boolean )`、`discard: async () => {}`。
 - [ ] **Step 4: 確認** — Run: `npm test` / Expected: PASS。`npm start` で、出力モードが「元と同じ場所 / 指定フォルダ」の 2 つだけ表示され、ZIP ボタンとブラウザ版の説明が出ず、スレッド数が表示され、ドロップ・変換・「フォルダで表示」・同名改名が従来どおり動くこと。
 - [ ] **Step 5: Commit** — `refactor: let the renderer adapt to host features`
 
@@ -269,17 +270,17 @@ export class WorkerPool {
   - `zip.mjs`: `export function createZip( entries: { name: string, bytes: Uint8Array }[] ): Blob` — STORE、CRC32、UTF-8 名（汎用ビット 11）、DOS 時刻は生成時刻。
   - `file-registry.mjs`:
     - `registerFiles( files: File[], relativeDirs?: string[] ): { path, size, displayDir }[]` — 仮想パス `web:<連番>/<相対パス>`、`displayDir` は相対ディレクトリ（なければ `''`）。対応拡張子（Task 1 の 3 リスト）以外・`.` 始まりは除外。
-    - `filesFromDataTransfer( dataTransfer ): Promise<{ path, size, displayDir }[]>` — 同期的に `webkitGetAsEntry()` を全項目取得してから再帰読み込み（`readEntries` を空になるまで繰り返す）。
+    - `filesFromDrop( files: File[], entries: FileSystemEntry[] | null ): Promise<{ path, size, displayDir }[]>` — entries があればそれを再帰読み込み（`readEntries` を空になるまで繰り返す）、なければ files を登録。
     - `getFile( path ): File`
   - `output-store.mjs`:
     - `storeResult( inputPath, bytes ): string` → 出力 ID `out:<連番>`、`discard( ids )`、`download( id )`（`<a download>` で `jxlBaseName( 入力名 ).jxl`）
     - `zipEntries( ids ): { name, bytes }[]` — `resolveOutputName` を `exists` = 既に採用した名前、`conflict: 'rename'` で使い、重複なしの名前を返す。
     - `chooseDirectory(): Promise<string | null>`（`showDirectoryPicker( { mode: 'readwrite' } )`、IDB `jxlpress-web` / store `handles` / key `output` に保存、戻り値はフォルダ名）、`restoreDirectory(): Promise<string | null>`、`ensureDirectoryPermission(): Promise<boolean>`、`writeToDirectory( inputName, bytes, conflict ): Promise<{ status: 'done', output: string } | { status: 'skipped' }>`（存在確認は `getFileHandle( name )` の成否、予約は store 内の Set）
-  - `api.js`（`window.api` を設定）: `features = { outputModes: [ 'download', ...( 'showDirectoryPicker' in window ? [ 'folder' ] : [] ) ], threadsOption: false, updateCheck: false, zip: true, revealTitle: 'ダウンロード', revealIcon: '↓', webNotice: true, concurrency: Math.min( 4, Math.max( 1, navigator.hardwareConcurrency - 1 ) ) }`
+  - `api.js`（`window.api` を設定）: `features = { outputModes: [ 'download', ...( 'showDirectoryPicker' in window ? [ 'folder' ] : [] ) ], threadsOption: false, updateCheck: false, zip: true, revealTitle: 'ダウンロード', revealIcon: '↓', webNotice: true, concurrency: Math.min( 4, Math.max( 1, navigator.hardwareConcurrency - 1 ) ), dropEntries: true }`
     - `appInfo` → `{ name: 'JXLPress Web', version: <package.json の version を Vite define で注入> }`、`checkUpdate` → `{ status: 'none' }`、`findCjxl` → `cjxl.wasm` の取得・コンパイルに成功したら `{ path: 'cjxl.wasm', djxlPath: 'djxl.wasm' }`、失敗で `null`、`defaultOptions` → `DEFAULT_OPTIONS`、`cpus` → `navigator.hardwareConcurrency`、`desktopPath` → `''`
     - `add()` → 一時 `<input type="file" multiple accept="<拡張子>">` をクリックし選択結果を `registerFiles`（キャンセルは `[]`。`cancel` イベント非対応ブラウザでも `focus` 復帰で `[]` を返す）。フォルダは drop で受ける。
     - `expandPaths( paths )` → 登録済みの `{ path, size, displayDir }` を返す。
-    - `pathsFromDrop( dataTransfer )` → `filesFromDataTransfer` の `path` 一覧。
+    - `pathsFromDrop( files, entries )` → `filesFromDrop` の `path` 一覧。
     - `readFile( path )` → `Uint8Array`、`thumbnail( path )` → プール経由（同時実行 4、ネイティブ `MAX_THUMBNAIL_JOBS` と同じ）。
     - `convert( job )` → `outputMode === 'folder'` なら先に `ensureDirectoryPermission()`（false なら `{ status: 'error', message: '出力先フォルダを選択してください。' }`）、Worker で変換、`writeToDirectory`（結果 `revealable: false`）。`download` なら `storeResult`（`revealable: true`）。戻り値は Task 4 / ネイティブ `convert` と同じ形（`inputSize`, `outputSize`, `elapsed`, `log`, `command`, `output`）。
     - `preview( job )` → 専用の 1 Worker プール。新しい要求で前の要求を `cancel`。戻り値はネイティブ `preview` と同じ形（`pngBytes`, `outputSize` = jxl サイズ）。
