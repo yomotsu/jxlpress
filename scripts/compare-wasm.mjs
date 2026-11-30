@@ -244,11 +244,36 @@ async function main() {
 		{ label: 'default', options: {}, mustDecodeEqual: false },
 	];
 	const rows = [];
+	const errors = [];
 	let criticalMismatch = false;
+	let comparisonFailed = false;
 
 	for ( const inputPath of inputPaths ) {
 
-		const inputBytes = await readFile( inputPath );
+		let inputBytes;
+		try {
+
+			inputBytes = await readFile( inputPath );
+
+		} catch ( error ) {
+
+			for ( const mode of modes ) {
+
+				rows.push( {
+					file: inputPath,
+					mode: mode.label,
+					bytesEqual: 'error',
+					decodedEqual: 'error',
+				} );
+
+			}
+
+			errors.push( error.message );
+			comparisonFailed = true;
+			continue;
+
+		}
+
 		const extension = path.extname( inputPath ).toLowerCase();
 
 		if ( browserDecodedExtensions.has( extension ) ) {
@@ -267,25 +292,41 @@ async function main() {
 
 		for ( const mode of modes ) {
 
-			const row = await compareMode( {
-				cjxlPath,
-				djxlPath,
-				inputPath,
-				inputBytes,
-				options: mode.options,
-				mode: mode.label,
-				jpeg,
-			} );
-			rows.push( row );
+			try {
 
-			if ( row.decodedEqual === 'no' && ( mode.mustDecodeEqual || jpeg ) ) criticalMismatch = true;
+				const row = await compareMode( {
+					cjxlPath,
+					djxlPath,
+					inputPath,
+					inputBytes,
+					options: mode.options,
+					mode: mode.label,
+					jpeg,
+				} );
+				rows.push( row );
+
+				if ( row.decodedEqual === 'no' && ( mode.mustDecodeEqual || jpeg ) ) criticalMismatch = true;
+
+			} catch ( error ) {
+
+				rows.push( {
+					file: inputPath,
+					mode: mode.label,
+					bytesEqual: 'error',
+					decodedEqual: 'error',
+				} );
+				errors.push( `${ inputPath } (${ mode.label }): ${ error.message }` );
+				comparisonFailed = true;
+
+			}
 
 		}
 
 	}
 
+	for ( const error of errors ) console.error( error );
 	printTable( rows );
-	if ( criticalMismatch ) process.exitCode = 1;
+	if ( criticalMismatch || comparisonFailed ) process.exitCode = 1;
 
 }
 

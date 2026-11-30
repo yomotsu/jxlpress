@@ -2,6 +2,7 @@
 # Build cjxl / djxl for WebAssembly and place them in vendor/cjxl/wasm/.
 # libjxl uses bundled third_party sources, plus a static giflib for GIF input.
 # This build has no pthread support; the web runtime should pass --num_threads=0.
+# Without --num_threads=0, Node aborts with Aborted() because WASM cannot create threads.
 #
 # Usage: scripts/build-cjxl-wasm.sh [libjxl tag]
 #   scripts/build-cjxl-wasm.sh            # latest release, or LIBJXL_TAG
