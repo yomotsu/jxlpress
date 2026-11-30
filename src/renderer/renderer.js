@@ -1,5 +1,7 @@
 'use strict';
 
+import { normalizeOutputMode } from './settings-normalize.mjs';
+
 const STORAGE_KEY = 'jxlpress-settings';
 const DECODED_EXTENSIONS = [ '.webp', '.avif', '.bmp', '.ico' ];
 const ORIGINAL_PREVIEW_EXTENSIONS = [ '.ppm', '.pnm', '.pfm', '.pam', '.pgx', '.exr', '.jxl', '.heic', '.heif' ];
@@ -15,6 +17,8 @@ const STATUS_LABELS = {
 
 const optionControls = [ ...document.querySelectorAll( '[data-option]' ) ];
 const settingControls = [ ...document.querySelectorAll( '[data-setting]' ) ];
+const outputModeLabels = [ ...document.querySelectorAll( '[data-output-mode]' ) ];
+const features = window.api.features;
 const rows = new Map();
 const thumbnailCache = new Map();
 const previewUrls = new Set();
@@ -32,6 +36,7 @@ const elements = {
 	selectAll: document.querySelector( '.select-all' ),
 	clearDone: document.querySelector( '#clear-done' ),
 	clearAll: document.querySelector( '#clear-all' ),
+	saveZip: document.querySelector( '#save-zip' ),
 	convert: document.querySelector( '#convert' ),
 	cancel: document.querySelector( '#cancel' ),
 	progressBar: document.querySelector( '#progress-bar' ),
@@ -43,6 +48,8 @@ const elements = {
 	outputModeRow: document.querySelector( '#output-dir-row' ),
 	outputDir: document.querySelector( '#output-dir' ),
 	chooseOutput: document.querySelector( '#choose-output' ),
+	threadsOption: document.querySelector( '#threads-option' ),
+	webNotice: document.querySelector( '#web-notice' ),
 	resetOptions: document.querySelector( '#reset-options' ),
 	appVersion: document.querySelector( '#app-version' ),
 	updateLink: document.querySelector( '#update-link' ),
@@ -309,11 +316,13 @@ function renderSettings( skipControl = null ) {
 		else control.value = String( settings[ control.dataset.setting ] );
 
 	}
+	for ( const label of outputModeLabels ) label.hidden = ! features.outputModes.includes( label.dataset.outputMode );
 
 	// .path uses direction: rtl to ellipsize the start; LRM marks keep the slashes in place.
 	elements.outputDir.textContent = settings.outputDir ? `\u200E${ settings.outputDir }\u200E` : '未選択';
 	elements.outputDir.title = settings.outputDir || '';
 	elements.outputModeRow.hidden = settings.outputMode !== 'folder';
+	updateSaveZipButton();
 
 }
 
@@ -429,6 +438,14 @@ function updateSummary() {
 
 	elements.summary.textContent = all.length === 0 ? '' : `${ terminal.length } / ${ all.length } 完了 · 合計 ${ formatSize( inputSize ) } → ${ formatSize( outputSize ) }${ ratio }`;
 	elements.progressBar.style.width = `${ all.length ? terminal.length / all.length * 100 : 0 }%`;
+	updateSaveZipButton();
+
+}
+
+function updateSaveZipButton() {
+
+	const hasOutputs = [ ...rows.values() ].some( ( item ) => item.status === 'done' && item.output );
+	elements.saveZip.hidden = ! features.zip || settings.outputMode !== 'download' || ! hasOutputs;
 
 }
 
@@ -438,8 +455,8 @@ function renderRow( item ) {
 	select.checked = item.checked;
 	row.classList.toggle( 'checked', item.checked );
 	name.textContent = fileName( item.path );
-	dir.textContent = parentPath( item.path );
-	dir.title = parentPath( item.path );
+	dir.textContent = item.displayDir ?? parentPath( item.path );
+	dir.title = item.displayDir ?? parentPath( item.path );
 	inputSize.textContent = formatSize( item.inputSize ?? item.size );
 	outputSize.textContent = item.outputSize === null ? '—' : formatSize( item.outputSize );
 	const percent = item.outputSize !== null && ( item.inputSize ?? item.size ) > 0 ? item.outputSize / ( item.inputSize ?? item.size ) * 100 : null;
@@ -451,8 +468,11 @@ function renderRow( item ) {
 	status.title = item.status === 'error' ? [ item.message, item.command ].filter( Boolean ).join( '\n' ) : '';
 	preview.disabled = ! cjxlInfo || ! cjxlInfo.djxlPath;
 	preview.title = preview.disabled ? 'djxl が見つからないためプレビューできません。' : '設定した内容でプレビュー';
-	reveal.hidden = item.status !== 'done' || ! item.output;
+	reveal.hidden = item.status !== 'done' || ! item.output || item.revealable === false;
+	reveal.title = features.revealTitle;
+	reveal.textContent = features.revealIcon;
 	remove.disabled = item.status === 'running';
+	updateSaveZipButton();
 
 }
 
@@ -497,6 +517,7 @@ function addItem( file, { fromClipboard = false } = {} ) {
 	const row = fragment.querySelector( 'tr' );
 	const item = {
 		path: file.path,
+		displayDir: file.displayDir,
 		fromClipboard,
 		size: file.size,
 		inputSize: file.size,
@@ -559,6 +580,7 @@ function addItem( file, { fromClipboard = false } = {} ) {
 function removeItem( item ) {
 
 	if ( item.status === 'running' || rows.get( item.path ) !== item ) return;
+	if ( item.output ) window.api.discard( [ item.output ] ).catch( () => {} );
 	rows.delete( item.path );
 	item.dom.row.remove();
 	refreshEmptyState();
@@ -673,7 +695,7 @@ function handleMenuCommand( command, value ) {
 
 	if ( command === 'check-update' ) {
 
-		checkForUpdate();
+		if ( features.updateCheck ) checkForUpdate();
 		return;
 
 	}
@@ -1426,11 +1448,13 @@ async function convertItems() {
 
 			const item = queue.shift();
 			if ( ! item ) continue;
-			const outputDir = outputMode === 'folder' ? selectedOutputDir : item.fromClipboard ? desktopOutputDir : '';
+			const outputDir = outputMode === 'folder' ? selectedOutputDir : outputMode === 'same' && item.fromClipboard ? desktopOutputDir : '';
 			const id = `convert-${ Date.now() }-${ Math.random().toString( 36 ).slice( 2 ) }`;
 			activeIds.add( id );
 			item.status = 'running';
+			if ( item.output ) window.api.discard( [ item.output ] ).catch( () => {} );
 			item.output = null;
+			item.revealable = undefined;
 			item.outputSize = null;
 			item.message = '';
 			item.command = '';
@@ -1451,6 +1475,7 @@ async function convertItems() {
 				const result = await window.api.convert( {
 					id,
 					input: item.path,
+					outputMode,
 					outputDir,
 					conflict,
 					options: optionsSnapshot,
@@ -1458,6 +1483,7 @@ async function convertItems() {
 				} );
 				item.status = result.status;
 				item.output = result.output || null;
+				item.revealable = result.revealable;
 				item.inputSize = result.inputSize ?? item.size;
 				item.outputSize = result.outputSize ?? null;
 				item.message = result.message || '';
@@ -1537,6 +1563,13 @@ function setupEvents() {
 	} );
 	elements.clearDone.addEventListener( 'click', () => clearRows( ( item ) => [ 'done', 'skipped', 'error', 'cancelled' ].includes( item.status ) ) );
 	elements.clearAll.addEventListener( 'click', () => clearRows( () => true ) );
+	elements.saveZip.addEventListener( 'click', () => {
+
+		if ( ! features.zip ) return;
+		const outputs = [ ...rows.values() ].filter( ( item ) => item.status === 'done' && item.output ).map( ( item ) => item.output );
+		window.api.saveZip( outputs ).catch( ( error ) => showTransientSummary( `ZIP を保存できません: ${ error.message }` ) );
+
+	} );
 	elements.convert.addEventListener( 'click', convertItems );
 	elements.cancel.addEventListener( 'click', async () => {
 
@@ -1586,7 +1619,7 @@ function setupEvents() {
 
 		event.preventDefault();
 		elements.dropZone.classList.remove( 'dragging' );
-		const paths = [ ...event.dataTransfer.files ].map( ( file ) => window.api.pathForFile( file ) ).filter( Boolean );
+		const paths = await window.api.pathsFromDrop( event.dataTransfer );
 		await addPaths( paths );
 
 	} );
@@ -1605,6 +1638,8 @@ async function initialize() {
 
 	const savedValue = safeStorageRead();
 	const saved = savedValue && typeof savedValue === 'object' ? savedValue : {};
+	elements.threadsOption.hidden = ! features.threadsOption;
+	elements.webNotice.hidden = ! features.webNotice;
 	const appInfo = await window.api.appInfo();
 	currentAppVersion = appInfo.version;
 	elements.appVersion.textContent = `${ appInfo.name } ${ currentAppVersion }`;
@@ -1640,11 +1675,11 @@ async function initialize() {
 
 	}
 	settings = {
-		outputMode: [ 'folder', 'same' ].includes( saved.outputMode ) ? saved.outputMode : 'folder',
+		outputMode: normalizeOutputMode( saved.outputMode, features.outputModes ),
 		outputDir: typeof saved.outputDir === 'string' && saved.outputDir ? saved.outputDir : desktopOutputDir,
 		conflict: [ 'rename', 'overwrite', 'skip' ].includes( saved.conflict ) ? saved.conflict : 'rename',
 		// Not user-configurable: half the logical CPUs, since cjxl itself is multithreaded.
-		concurrency: Math.max( 1, Math.floor( cpuCount / 2 ) ),
+		concurrency: features.concurrency ?? Math.max( 1, Math.floor( cpuCount / 2 ) ),
 	};
 	renderOptions();
 	renderSettings();
@@ -1653,7 +1688,7 @@ async function initialize() {
 	refreshEmptyState();
 	updateSummary();
 	await detectCjxl();
-	checkForUpdate();
+	if ( features.updateCheck ) checkForUpdate();
 
 }
 
@@ -1674,6 +1709,8 @@ function renderUpdateStatus() {
 
 // Used at startup and from the menu. Silent unless a newer release is found.
 async function checkForUpdate() {
+
+	if ( ! features.updateCheck ) return;
 
 	try {
 

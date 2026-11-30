@@ -12,6 +12,7 @@
 		<main class="files">
 			<div class="toolbar">
 				<button id="add" type="button">画像を追加</button>
+				<button id="save-zip" type="button" class="ghost" hidden>すべて ZIP で保存</button>
 				<span class="spacer"></span>
 				<button id="clear-done" type="button" class="ghost">完了済みを削除</button>
 				<button id="clear-all" type="button" class="ghost">すべて消去</button>
@@ -179,7 +180,7 @@
 						<input type="number" min="0" max="11" step="1" data-option="brotliEffort">
 					</label>
 
-					<label>スレッド数
+					<label id="threads-option">スレッド数
 						<input type="number" min="-1" max="256" step="1" data-option="numThreads">
 					</label>
 				</div>
@@ -204,8 +205,9 @@
 				<h2>出力</h2>
 
 				<div class="segmented" role="radiogroup">
-					<label><input type="radio" name="output-mode" value="same" data-setting="outputMode"> 元と同じ場所</label>
-					<label><input type="radio" name="output-mode" value="folder" data-setting="outputMode"> 指定フォルダ</label>
+					<label data-output-mode="download"><input type="radio" name="output-mode" value="download" data-setting="outputMode"> ダウンロード</label>
+					<label data-output-mode="same"><input type="radio" name="output-mode" value="same" data-setting="outputMode"> 元と同じ場所</label>
+					<label data-output-mode="folder"><input type="radio" name="output-mode" value="folder" data-setting="outputMode"> 指定フォルダ</label>
 				</div>
 
 				<div class="path-row" id="output-dir-row">
@@ -227,6 +229,11 @@
 			<div class="app-info-row">
 				<span id="app-version" class="hint"></span>
 				<button id="update-link" type="button" class="link" hidden></button>
+			</div>
+			<div id="web-notice" class="web-notice" hidden>
+				<p>画像はブラウザ内で処理され、送信されません。</p>
+				<p><a href="https://github.com/yomotsu/jxlpress/releases" target="_blank" rel="noopener">デスクトップ版のダウンロード</a></p>
+				<p><a href="licenses/THIRD_PARTY_NOTICES.txt">ライセンス</a></p>
 			</div>
 		</aside>
 

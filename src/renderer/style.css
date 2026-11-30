@@ -522,8 +522,12 @@ input[type=checkbox], input[type=radio] {
 	background: var( --panel-2 );
 }
 
-.segmented label + label {
+.segmented label:not([hidden]) + label:not([hidden]) {
 	border-left: 1px solid var( --border );
+}
+
+.segmented label[hidden] {
+	display: none;
 }
 
 .segmented input {
@@ -579,6 +583,32 @@ input[type=checkbox], input[type=radio] {
 	justify-content: flex-end;
 	margin-top: 8px;
 	font-size: 11px;
+}
+
+.web-notice {
+	margin-top: 12px;
+	padding: 10px;
+	border: 1px solid var( --border );
+	border-radius: 6px;
+	background: var( --panel-2 );
+	color: var( --muted );
+	font-size: 11px;
+}
+
+.web-notice[hidden] {
+	display: none;
+}
+
+.web-notice p {
+	margin: 0 0 4px;
+}
+
+.web-notice p:last-child {
+	margin-bottom: 0;
+}
+
+.web-notice a {
+	color: var( --accent );
 }
 
 button.link:hover {

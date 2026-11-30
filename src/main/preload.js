@@ -3,6 +3,16 @@
 const { contextBridge, ipcRenderer, webUtils } = require( 'electron' );
 
 contextBridge.exposeInMainWorld( 'api', {
+	features: {
+		outputModes: [ 'folder', 'same' ],
+		threadsOption: true,
+		updateCheck: true,
+		zip: false,
+		revealTitle: 'フォルダで表示',
+		revealIcon: '↗',
+		webNotice: false,
+		concurrency: null,
+	},
 	appInfo: () => ipcRenderer.invoke( 'app:info' ),
 	checkUpdate: () => ipcRenderer.invoke( 'update:check' ),
 	openRelease: ( url ) => ipcRenderer.invoke( 'update:open', url ),
@@ -21,15 +31,16 @@ contextBridge.exposeInMainWorld( 'api', {
 	findCjxl: () => ipcRenderer.invoke( 'cjxl:find' ),
 	defaultOptions: () => ipcRenderer.invoke( 'options:defaults' ),
 	expandPaths: ( paths ) => ipcRenderer.invoke( 'files:expand', paths ),
+	pathsFromDrop: async ( dataTransfer ) => [ ...dataTransfer.files ].map( ( file ) => webUtils.getPathForFile( file ) ).filter( Boolean ),
 	readFile: ( filePath ) => ipcRenderer.invoke( 'files:read', filePath ),
 	thumbnail: ( filePath ) => ipcRenderer.invoke( 'thumbnail', filePath ),
 	open: ( kind ) => ipcRenderer.invoke( 'dialog:open', kind ),
 	convert: ( job ) => ipcRenderer.invoke( 'convert', job ),
 	preview: ( job ) => ipcRenderer.invoke( 'preview', job ),
 	cancel: ( ids ) => ipcRenderer.invoke( 'convert:cancel', ids ),
+	discard: async () => {},
 	reveal: ( filePath ) => ipcRenderer.invoke( 'shell:reveal', filePath ),
 	cpus: () => ipcRenderer.invoke( 'system:cpus' ),
 	desktopPath: () => ipcRenderer.invoke( 'system:desktop' ),
-	pathForFile: ( file ) => webUtils.getPathForFile( file ),
 	platform: process.platform,
 } );
