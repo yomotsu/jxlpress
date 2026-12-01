@@ -6,6 +6,7 @@ const fs = require( 'node:fs' );
 const path = require( 'node:path' );
 const { pathToFileURL } = require( 'node:url' );
 const { prepareEncode } = require( '../src/shared/prepare-encode.mjs' );
+const { getLocale, setLocale } = require( '../src/shared/i18n.mjs' );
 const { handleMessage } = require( '../src/web/engine-jobs.mjs' );
 const { createEngine } = require( '../src/web/engine.mjs' );
 
@@ -76,6 +77,8 @@ test( 'preview message encodes and decodes to PNG bytes', { skip: wasmSkip }, as
 
 test( 'instantiate memory failure returns an error response', async () => {
 
+	const originalLocale = getLocale();
+	setLocale( 'en' );
 	const originalInstantiate = WebAssembly.instantiate;
 	WebAssembly.instantiate = () => Promise.reject( new RangeError( 'Array buffer allocation failed' ) );
 	const engine = createEngine( {
@@ -92,16 +95,17 @@ test( 'instantiate memory failure returns an error response', async () => {
 	try {
 
 		const response = await Promise.race( [
-			handleMessage( { type: 'convert', inputName: 'input.png', bytes: new Uint8Array( [ 1 ] ), options: {} }, engine ),
+			handleMessage( { type: 'convert', locale: 'en', inputName: 'input.png', bytes: new Uint8Array( [ 1 ] ), options: {} }, engine ),
 			new Promise( ( resolve ) => setTimeout( () => resolve( { status: 'timeout' } ), 100 ) ),
 		] );
 
 		assert.strictEqual( response.status, 'error' );
-		assert.strictEqual( response.message, 'メモリが足りないため変換できませんでした。大きな画像はデスクトップ版をお使いください。' );
+		assert.strictEqual( response.message, 'Not enough memory to convert this image. Try the desktop app for large images.' );
 
 	} finally {
 
 		WebAssembly.instantiate = originalInstantiate;
+		setLocale( originalLocale );
 
 	}
 

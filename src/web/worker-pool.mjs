@@ -1,7 +1,6 @@
 'use strict';
 
-const MEMORY_ERROR_MESSAGE = 'メモリが足りないため変換できませんでした。大きな画像はデスクトップ版をお使いください。';
-const WORKER_ERROR_MESSAGE = 'エンジンが停止しました。';
+import { t } from '../shared/i18n.mjs';
 
 function isMemoryError( error ) {
 
@@ -12,7 +11,7 @@ function isMemoryError( error ) {
 
 function workerErrorMessage( error ) {
 
-	return isMemoryError( error ) ? MEMORY_ERROR_MESSAGE : WORKER_ERROR_MESSAGE;
+	return isMemoryError( error ) ? t( 'error.memory' ) : t( 'error.engineStopped' );
 
 }
 

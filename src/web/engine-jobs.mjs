@@ -2,8 +2,8 @@
 
 import { prepareEncode } from '../shared/prepare-encode.mjs';
 import { decodeHeif } from '../shared/heif.mjs';
+import { setLocale, t } from '../shared/i18n.mjs';
 
-const MEMORY_ERROR_MESSAGE = 'メモリが足りないため変換できませんでした。大きな画像はデスクトップ版をお使いください。';
 const HEIF_EXTENSIONS = [ '.heic', '.heif' ];
 const MIME_TYPES = {
 	'.avif': 'image/avif',
@@ -58,13 +58,13 @@ function commandFor( args ) {
 function outputMessage( output ) {
 
 	const lines = output.trim().split( /\r?\n/ );
-	return lines.pop() || '変換に失敗しました。';
+	return lines.pop() || t( 'error.convertFailed' );
 
 }
 
 function errorMessage( error ) {
 
-	if ( error && ( error.name === 'RangeError' || /memory|Aborted\(OOM\)/i.test( error.message || '' ) ) ) return MEMORY_ERROR_MESSAGE;
+	if ( error && ( error.name === 'RangeError' || /memory|Aborted\(OOM\)/i.test( error.message || '' ) ) ) return t( 'error.memory' );
 	return error && error.message ? error.message : String( error );
 
 }
@@ -107,7 +107,7 @@ async function convert( message, engine ) {
 	if ( result.code !== 0 ) return { status: 'error', message: outputMessage( result.output ), log: result.output, command };
 
 	const bytes = result.files.get( 'output.jxl' );
-	if ( ! bytes ) return { status: 'error', message: '出力ファイルを生成できませんでした。', log: result.output, command };
+	if ( ! bytes ) return { status: 'error', message: t( 'error.outputMissing' ), log: result.output, command };
 	return { status: 'done', bytes, elapsed, log: result.output, command };
 
 }
@@ -119,7 +119,7 @@ async function preview( message, engine ) {
 	if ( encoded.result.code !== 0 ) return { status: 'error', message: outputMessage( encoded.result.output ), log: encoded.result.output, command: encoded.command };
 
 	const jxlBytes = encoded.result.files.get( 'output.jxl' );
-	if ( ! jxlBytes ) return { status: 'error', message: '出力ファイルを生成できませんでした。', log: encoded.result.output, command: encoded.command };
+	if ( ! jxlBytes ) return { status: 'error', message: t( 'error.outputMissing' ), log: encoded.result.output, command: encoded.command };
 
 	let decoded;
 	try {
@@ -135,7 +135,7 @@ async function preview( message, engine ) {
 
 	if ( decoded.code !== 0 ) return { status: 'error', message: outputMessage( decoded.output ), log: decoded.output, command: encoded.command };
 	const pngBytes = decoded.files.get( 'preview.png' );
-	if ( ! pngBytes ) return { status: 'error', message: 'プレビュー画像を生成できませんでした。', log: decoded.output, command: encoded.command };
+	if ( ! pngBytes ) return { status: 'error', message: t( 'error.previewImageMissing' ), log: decoded.output, command: encoded.command };
 
 	return { status: 'done', jxlSize: jxlBytes.length, pngBytes, elapsed, command: encoded.command };
 
@@ -197,7 +197,7 @@ async function thumbnail( message, engine ) {
 			const decoded = await engine.runTool( 'djxl', [ 'input.jxl', 'thumbnail.png', '--num_threads=0' ], new Map( [ [ 'input.jxl', bytes ] ] ), [ 'thumbnail.png' ] );
 			if ( decoded.code !== 0 ) throw new Error( outputMessage( decoded.output ) );
 			const pngBytes = decoded.files.get( 'thumbnail.png' );
-			if ( ! pngBytes ) throw new Error( 'サムネイル画像を生成できませんでした。' );
+			if ( ! pngBytes ) throw new Error( t( 'error.thumbnailImageMissing' ) );
 			source = await createImageBitmap( new Blob( [ pngBytes ], { type: 'image/png' } ) );
 			closeSource = true;
 
@@ -228,12 +228,14 @@ async function thumbnail( message, engine ) {
 
 export async function handleMessage( message, engine ) {
 
+	setLocale( message.locale );
+
 	try {
 
 		if ( message.type === 'convert' ) return await convert( message, engine );
 		if ( message.type === 'preview' ) return await preview( message, engine );
 		if ( message.type === 'thumbnail' ) return await thumbnail( message, engine );
-		return { status: 'error', message: '未対応の処理です。' };
+		return { status: 'error', message: t( 'error.unsupportedJob' ) };
 
 	} catch ( error ) {
 

@@ -1,5 +1,7 @@
 'use strict';
 
+import { t } from './i18n.mjs';
+
 let libheif = null;
 let libheifPromise = null;
 
@@ -31,7 +33,7 @@ async function decodeHeif( buffer ) {
 	const decoder = new HeifDecoder();
 	const images = decoder.decode( buffer );
 
-	if ( ! images || images.length === 0 ) throw new Error( '画像が見つかりません。' );
+	if ( ! images || images.length === 0 ) throw new Error( t( 'error.heifNoImage' ) );
 
 	try {
 
@@ -49,7 +51,7 @@ async function decodeHeif( buffer ) {
 
 		const width = image.get_width();
 		const height = image.get_height();
-		if ( ! Number.isSafeInteger( width ) || ! Number.isSafeInteger( height ) || width <= 0 || height <= 0 ) throw new Error( '画像サイズが不正です。' );
+		if ( ! Number.isSafeInteger( width ) || ! Number.isSafeInteger( height ) || width <= 0 || height <= 0 ) throw new Error( t( 'error.heifInvalidSize' ) );
 
 		const hasAlpha = image.has_alpha_channel();
 		const target = {
@@ -65,7 +67,7 @@ async function decodeHeif( buffer ) {
 
 					if ( ! result || ! result.data ) {
 
-						reject( new Error( 'RGBA ピクセルを取得できません。' ) );
+						reject( new Error( t( 'error.heifRgbaUnavailable' ) ) );
 						return;
 
 					}
@@ -82,7 +84,7 @@ async function decodeHeif( buffer ) {
 
 		} );
 
-		if ( rgba.length !== width * height * 4 ) throw new Error( 'RGBA ピクセルのサイズが不正です。' );
+		if ( rgba.length !== width * height * 4 ) throw new Error( t( 'error.heifRgbaInvalidSize' ) );
 		if ( hasAlpha ) return { width, height, hasAlpha, pixels: rgba };
 
 		const pixels = new Uint8Array( width * height * 3 );

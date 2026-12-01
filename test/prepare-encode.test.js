@@ -5,6 +5,7 @@ const assert = require( 'node:assert' );
 const fs = require( 'node:fs/promises' );
 const path = require( 'node:path' );
 const { prepareEncode } = require( '../src/shared/prepare-encode.mjs' );
+const { getLocale, setLocale } = require( '../src/shared/i18n.mjs' );
 
 function makeChunk( type, bytes ) {
 
@@ -87,9 +88,40 @@ test( 'heic fixture yields pam, icc and orientation-reset exif', async () => {
 
 test( 'heic decode failure message', async () => {
 
-	await assert.rejects(
-		prepareEncode( { inputName: 'x.heic', bytes: new Uint8Array( [ 1, 2, 3 ] ), options: {} } ),
-		( error ) => error.message.startsWith( 'HEIC のデコードに失敗しました: ' ),
-	);
+	const originalLocale = getLocale();
+	setLocale( 'ja' );
+
+	try {
+
+		await assert.rejects(
+			prepareEncode( { inputName: 'x.heic', bytes: new Uint8Array( [ 1, 2, 3 ] ), options: {} } ),
+			( error ) => error.message.startsWith( 'HEIC のデコードに失敗しました: ' ),
+		);
+
+	} finally {
+
+		setLocale( originalLocale );
+
+	}
+
+} );
+
+test( 'heic decode failure message is translated', async () => {
+
+	const originalLocale = getLocale();
+	setLocale( 'en' );
+
+	try {
+
+		await assert.rejects(
+			prepareEncode( { inputName: 'x.heic', bytes: new Uint8Array( [ 1, 2, 3 ] ), options: {} } ),
+			( error ) => error.message.startsWith( 'Failed to decode HEIC: ' ),
+		);
+
+	} finally {
+
+		setLocale( originalLocale );
+
+	}
 
 } );

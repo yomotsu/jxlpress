@@ -31,6 +31,7 @@ export function createConvert( { pool, store } ) {
 			const bytes = new Uint8Array( await file.arrayBuffer() );
 			const response = await pool.run( job.id, {
 				type: 'convert',
+				locale: job.locale,
 				inputName: job.input,
 				bytes,
 				pngBytes: job.pngBytes || null,

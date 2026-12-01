@@ -3,6 +3,7 @@
 import { buildArgs, HEIF_EXTENSIONS } from './cjxl-args.mjs';
 import { decodeHeif, toPam, readHeifMetadata, resetExifOrientation, nclxToColorSpace } from './heif.mjs';
 import { extractWebpExif } from './webp-exif.mjs';
+import { t } from './i18n.mjs';
 
 function extensionOf( inputName ) {
 
@@ -49,7 +50,7 @@ export async function prepareEncode( { inputName, bytes, pngBytes = null, option
 		} catch ( error ) {
 
 			const formatName = lowerExtension === '.heic' ? 'HEIC' : 'HEIF';
-			throw new Error( `${ formatName } のデコードに失敗しました: ${ error.message }` );
+			throw new Error( t( 'error.decodeFailed', { format: formatName, error: error.message } ) );
 
 		}
 

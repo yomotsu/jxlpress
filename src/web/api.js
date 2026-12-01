@@ -285,7 +285,7 @@ const api = {
 			const file = getFile( path );
 			const bytes = new Uint8Array( await file.arrayBuffer() );
 			const id = `thumbnail-${ ++ thumbnailSerial }`;
-			const response = await getThumbnailPool().run( id, { type: 'thumbnail', inputName: path, bytes, size: 160 }, [ bytes.buffer ] );
+			const response = await getThumbnailPool().run( id, { type: 'thumbnail', locale: getLocale(), inputName: path, bytes, size: 160 }, [ bytes.buffer ] );
 			return response.status === 'done' ? response.dataUrl : null;
 
 		} );
@@ -298,7 +298,7 @@ const api = {
 	},
 	async convert( job ) {
 
-		return getConvertFunction()( job );
+		return getConvertFunction()( { ...job, locale: getLocale() } );
 
 	},
 	async preview( job ) {
@@ -313,6 +313,7 @@ const api = {
 			if ( request !== previewSerial ) return { status: 'cancelled' };
 			const response = await pool.run( 'preview', {
 				type: 'preview',
+				locale: getLocale(),
 				inputName: job.input,
 				bytes,
 				pngBytes: job.pngBytes || null,

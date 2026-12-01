@@ -3,6 +3,7 @@
 const test = require( 'node:test' );
 const assert = require( 'node:assert' );
 const { WorkerPool } = require( '../src/web/worker-pool.mjs' );
+const { getLocale, setLocale } = require( '../src/shared/i18n.mjs' );
 
 class FakeWorker extends EventTarget {
 
@@ -116,29 +117,58 @@ test( 'cancel removes queued job', async () => {
 
 test( 'worker crash marks job error and replaces worker', async () => {
 
-	const { pool, workers } = makePool( 1 );
-	const failed = pool.run( 'failed', { type: 'convert', id: 'failed' } );
-	workers[ 0 ].crash();
+	const originalLocale = getLocale();
+	setLocale( 'ja' );
+	try {
 
-	assert.deepStrictEqual( await failed, { status: 'error', message: 'エンジンが停止しました。' } );
-	assert.strictEqual( workers[ 0 ].terminateCount, 1 );
-	assert.strictEqual( workers.length, 2 );
+		const { pool, workers } = makePool( 1 );
+		const failed = pool.run( 'failed', { type: 'convert', id: 'failed' } );
+		workers[ 0 ].crash();
 
-	const next = pool.run( 'next', { type: 'convert', id: 'next' } );
-	workers[ 1 ].respond( { status: 'done', id: 'next' } );
-	assert.deepStrictEqual( await next, { status: 'done', id: 'next' } );
+		assert.deepStrictEqual( await failed, { status: 'error', message: 'エンジンが停止しました。' } );
+		assert.strictEqual( workers[ 0 ].terminateCount, 1 );
+		assert.strictEqual( workers.length, 2 );
+
+		const next = pool.run( 'next', { type: 'convert', id: 'next' } );
+		workers[ 1 ].respond( { status: 'done', id: 'next' } );
+		assert.deepStrictEqual( await next, { status: 'done', id: 'next' } );
+
+	} finally {
+
+		setLocale( originalLocale );
+
+	}
 
 } );
 
 test( 'worker error message identifies memory failures', async () => {
 
-	const { pool, workers } = makePool( 1 );
-	const failed = pool.run( 'failed', { type: 'convert', id: 'failed' } );
-	workers[ 0 ].crash( 'error', 'Uncaught RangeError: Array buffer allocation failed' );
+	const originalLocale = getLocale();
+	setLocale( 'en' );
+	try {
 
-	assert.deepStrictEqual( await failed, {
-		status: 'error',
-		message: 'メモリが足りないため変換できませんでした。大きな画像はデスクトップ版をお使いください。',
-	} );
+		const { pool, workers } = makePool( 1 );
+		const failed = pool.run( 'failed', { type: 'convert', id: 'failed' } );
+		workers[ 0 ].crash( 'error', 'Uncaught RangeError: Array buffer allocation failed' );
+
+		assert.deepStrictEqual( await failed, {
+			status: 'error',
+			message: 'Not enough memory to convert this image. Try the desktop app for large images.',
+		} );
+
+		setLocale( 'ja' );
+		const japanese = makePool( 1 );
+		const failedJapanese = japanese.pool.run( 'failed-ja', { type: 'convert', id: 'failed-ja' } );
+		japanese.workers[ 0 ].crash( 'error', 'Uncaught RangeError: Array buffer allocation failed' );
+		assert.deepStrictEqual( await failedJapanese, {
+			status: 'error',
+			message: 'メモリが足りないため変換できませんでした。大きな画像はデスクトップ版をお使いください。',
+		} );
+
+	} finally {
+
+		setLocale( originalLocale );
+
+	}
 
 } );

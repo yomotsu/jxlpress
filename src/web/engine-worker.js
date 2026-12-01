@@ -4,6 +4,7 @@ import createDjxl from '../../vendor/cjxl/wasm/djxl.mjs';
 import djxlWasmUrl from '../../vendor/cjxl/wasm/djxl.wasm?url';
 import { createEngine } from './engine.mjs';
 import { handleMessage } from './engine-jobs.mjs';
+import { setLocale, t } from '../shared/i18n.mjs';
 
 const engine = createEngine( {
 	cjxl: {
@@ -16,14 +17,12 @@ const engine = createEngine( {
 	},
 } );
 
-const MEMORY_ERROR_MESSAGE = 'メモリが足りないため変換できませんでした。大きな画像はデスクトップ版をお使いください。';
-
 function errorResponse( error ) {
 
 	const message = error && error.message ? error.message : String( error );
 	if ( ( error && error.name === 'RangeError' ) || /RangeError|memory|Aborted\(OOM\)/i.test( message ) ) {
 
-		return { status: 'error', message: MEMORY_ERROR_MESSAGE };
+		return { status: 'error', message: t( 'error.memory' ) };
 
 	}
 
@@ -32,6 +31,8 @@ function errorResponse( error ) {
 }
 
 self.onmessage = async ( event ) => {
+
+	setLocale( event.data?.locale );
 
 	try {
 
