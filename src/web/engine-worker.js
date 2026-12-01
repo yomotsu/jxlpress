@@ -6,16 +6,50 @@ import { createEngine } from './engine.mjs';
 import { handleMessage } from './engine-jobs.mjs';
 import { setLocale, t } from '../shared/i18n.mjs';
 
-const engine = createEngine( {
-	cjxl: {
-		factory: createCjxl,
-		loadModule: () => WebAssembly.compileStreaming( fetch( cjxlWasmUrl ) ),
-	},
-	djxl: {
-		factory: createDjxl,
-		loadModule: () => WebAssembly.compileStreaming( fetch( djxlWasmUrl ) ),
-	},
-} );
+function createSingleThreadEngine() {
+
+	return createEngine( {
+		cjxl: {
+			factory: createCjxl,
+			loadModule: () => WebAssembly.compileStreaming( fetch( cjxlWasmUrl ) ),
+		},
+		djxl: {
+			factory: createDjxl,
+			loadModule: () => WebAssembly.compileStreaming( fetch( djxlWasmUrl ) ),
+		},
+	} );
+
+}
+
+async function createThreadedEngine( baseUrl ) {
+
+	const cjxlUrl = new URL( 'wasm-mt/cjxl.js', baseUrl ).href;
+	const djxlUrl = new URL( 'wasm-mt/djxl.js', baseUrl ).href;
+	const [ { default: createThreadedCjxl }, { default: createThreadedDjxl } ] = await Promise.all( [
+		import( /* @vite-ignore */ cjxlUrl ),
+		import( /* @vite-ignore */ djxlUrl ),
+	] );
+	return createEngine( {
+		cjxl: { factory: createThreadedCjxl },
+		djxl: { factory: createThreadedDjxl },
+	} );
+
+}
+
+let enginePromise = null;
+
+function getEngine( baseUrl ) {
+
+	if ( ! enginePromise ) {
+		enginePromise = ( self.crossOriginIsolated ? createThreadedEngine( baseUrl ) : Promise.resolve( createSingleThreadEngine() ) ).catch( ( error ) => {
+			enginePromise = null;
+			throw error;
+		} );
+	}
+
+	return enginePromise;
+
+}
 
 function errorResponse( error ) {
 
@@ -32,14 +66,17 @@ function errorResponse( error ) {
 
 self.onmessage = async ( event ) => {
 
-	setLocale( event.data?.locale );
+	const incomingMessage = event.data;
+	setLocale( incomingMessage?.locale );
 
 	try {
 
 		let response;
 		try {
 
-			response = await handleMessage( event.data, engine );
+			const threads = self.crossOriginIsolated ? incomingMessage?.threads ?? 0 : 0;
+			const message = { ...incomingMessage, threads };
+			response = await handleMessage( message, await getEngine( message.baseUrl ) );
 
 		} catch ( error ) {
 

@@ -1,6 +1,6 @@
 'use strict';
 
-function singleThreadArgs( args ) {
+export function threadArgs( args, threads = 0 ) {
 
 	const result = [];
 
@@ -19,7 +19,8 @@ function singleThreadArgs( args ) {
 
 	}
 
-	result.push( '--num_threads=0' );
+	const threadCount = Math.max( 0, Math.floor( Number( threads ) || 0 ) );
+	result.push( `--num_threads=${ threadCount }` );
 	return result;
 
 }
@@ -29,12 +30,13 @@ export function createEngine( tools ) {
 	const modulePromises = new Map();
 
 	return {
-		async runTool( name, args, files, outputs ) {
+		async runTool( name, args, files, outputs, { threads = 0 } = {} ) {
 
 			const tool = tools[ name ];
 			if ( ! tool ) throw new Error( `Unknown tool: ${ name }` );
 
-			if ( ! modulePromises.has( name ) ) {
+			let compiledModule = null;
+			if ( tool.loadModule && ! modulePromises.has( name ) ) {
 
 				const modulePromise = Promise.resolve().then( () => tool.loadModule() ).catch( ( error ) => {
 
@@ -46,7 +48,7 @@ export function createEngine( tools ) {
 
 			}
 
-			const compiledModule = await modulePromises.get( name );
+			if ( tool.loadModule ) compiledModule = await modulePromises.get( name );
 			const output = [];
 			let rejectInstantiate;
 			const instantiateFailure = new Promise( ( resolve, reject ) => {
@@ -54,21 +56,22 @@ export function createEngine( tools ) {
 				rejectInstantiate = reject;
 
 			} );
-			const factoryPromise = tool.factory( {
+			const factoryOptions = {
 				print: ( line ) => output.push( String( line ) ),
 				printErr: ( line ) => output.push( String( line ) ),
-				instantiateWasm( imports, receiveInstance ) {
+			};
+			if ( compiledModule ) factoryOptions.instantiateWasm = ( imports, receiveInstance ) => {
 
-					Promise.resolve().then( () => WebAssembly.instantiate( compiledModule, imports ) ).then( ( instance ) => {
+				Promise.resolve().then( () => WebAssembly.instantiate( compiledModule, imports ) ).then( ( instance ) => {
 
-						receiveInstance( instance, compiledModule );
+					receiveInstance( instance, compiledModule );
 
-					} ).catch( rejectInstantiate );
+				} ).catch( rejectInstantiate );
 
-					return {};
+				return {};
 
-				},
-			} );
+			};
+			const factoryPromise = tool.factory( factoryOptions );
 			const module = await Promise.race( [ factoryPromise, instantiateFailure ] );
 
 			const FS = module.FS;
@@ -92,7 +95,7 @@ export function createEngine( tools ) {
 			let code;
 			try {
 
-				code = module.callMain( singleThreadArgs( args ) );
+				code = module.callMain( threadArgs( args, threads ) );
 				if ( typeof code !== 'number' ) code = 0;
 
 			} catch ( error ) {

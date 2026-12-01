@@ -7,12 +7,16 @@ import { WEB_EXTENSIONS, registerFiles, filesFromDrop, getFile } from './file-re
 import { createLimiter } from './limit.mjs';
 import { WorkerPool } from './worker-pool.mjs';
 import { createConvert } from './convert.mjs';
+import { threadPlan } from './thread-plan.mjs';
 import { createZip } from './zip.mjs';
 import { discard, download, storeResult, zipEntries } from './output-store.mjs';
 
 setLocale( webLocale( location.search, navigator.languages ) );
 
 const TEXT_ENTRY_SELECTOR = 'textarea, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button])';
+const threadSettings = threadPlan( navigator.hardwareConcurrency, globalThis.crossOriginIsolated === true );
+// The page base works in Vite dev and for relative GitHub Pages deployments.
+const workerBaseUrl = new URL( './', document.baseURI ).href;
 const features = {
 	outputModes: [ 'download' ],
 	conflictOption: false,
@@ -22,7 +26,7 @@ const features = {
 	revealTitle: t( 'row.download' ),
 	revealIcon: '↓',
 	webNotice: true,
-	concurrency: Math.min( 4, Math.max( 1, ( navigator.hardwareConcurrency || 2 ) - 1 ) ),
+	concurrency: threadSettings.concurrency,
 	dropEntries: true,
 	emptySubtitleKey: 'empty.subtitleWeb',
 };
@@ -67,7 +71,17 @@ function getThumbnailPool() {
 
 function getConvertFunction() {
 
-	if ( ! convertFunction ) convertFunction = createConvert( { pool: getConvertPool(), store: convertStore } );
+	if ( ! convertFunction ) {
+
+		const pool = getConvertPool();
+		const requestPool = {
+			run( id, message, transfer ) {
+				return pool.run( id, { ...message, threads: threadSettings.threads, baseUrl: workerBaseUrl }, transfer );
+			},
+		};
+		convertFunction = createConvert( { pool: requestPool, store: convertStore } );
+
+	}
 	return convertFunction;
 
 }
@@ -285,7 +299,7 @@ const api = {
 			const file = getFile( path );
 			const bytes = new Uint8Array( await file.arrayBuffer() );
 			const id = `thumbnail-${ ++ thumbnailSerial }`;
-			const response = await getThumbnailPool().run( id, { type: 'thumbnail', locale: getLocale(), inputName: path, bytes, size: 160 }, [ bytes.buffer ] );
+			const response = await getThumbnailPool().run( id, { type: 'thumbnail', locale: getLocale(), inputName: path, bytes, size: 160, threads: 0, baseUrl: workerBaseUrl }, [ bytes.buffer ] );
 			return response.status === 'done' ? response.dataUrl : null;
 
 		} );
@@ -318,6 +332,8 @@ const api = {
 				bytes,
 				pngBytes: job.pngBytes || null,
 				options: job.options || {},
+				threads: threadSettings.threads,
+				baseUrl: workerBaseUrl,
 			}, [ bytes.buffer ] );
 			if ( response.status !== 'done' ) return response.status === 'cancelled' ? { status: 'cancelled' } : response;
 			return {

@@ -73,6 +73,33 @@ function webBuildPlugin() {
 			}
 
 		},
+		configureServer( server ) {
+
+			server.middlewares.use( '/wasm-mt', ( request, response, next ) => {
+
+				const fileName = ( request.url || '/' ).split( '?' )[ 0 ].replace( /^\/+/, '' );
+				if ( ! requiredMtWasmFiles.includes( fileName ) ) {
+
+					next();
+					return;
+
+				}
+
+				const filePath = resolve( wasmMtDirectory, fileName );
+				if ( ! existsSync( filePath ) ) {
+
+					response.statusCode = 404;
+					response.end();
+					return;
+
+				}
+
+				response.setHeader( 'Content-Type', fileName.endsWith( '.wasm' ) ? 'application/wasm' : 'text/javascript' );
+				response.end( readFileSync( filePath ) );
+
+			} );
+
+		},
 		transformIndexHtml: {
 			order: 'pre',
 			handler( html ) {
@@ -114,6 +141,14 @@ function webBuildPlugin() {
 			}
 
 			copyFileSync( resolve( repoRoot, 'LICENSE' ), resolve( outputLicensesDirectory, 'LICENSE.txt' ) );
+
+			const outputMtDirectory = resolve( outputDirectory, 'wasm-mt' );
+			mkdirSync( outputMtDirectory, { recursive: true } );
+			for ( const file of requiredMtWasmFiles ) {
+
+				copyFileSync( resolve( wasmMtDirectory, file ), resolve( outputMtDirectory, file ) );
+
+			}
 
 		},
 	};

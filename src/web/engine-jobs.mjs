@@ -3,6 +3,7 @@
 import { prepareEncode } from '../shared/prepare-encode.mjs';
 import { decodeHeif } from '../shared/heif.mjs';
 import { setLocale, t } from '../shared/i18n.mjs';
+import { threadArgs } from './engine.mjs';
 
 const HEIF_EXTENSIONS = [ '.heic', '.heif' ];
 const MIME_TYPES = {
@@ -22,36 +23,6 @@ function extensionOf( inputName ) {
 	const fileName = inputName.slice( separator + 1 );
 	const dot = fileName.lastIndexOf( '.' );
 	return dot > 0 ? fileName.slice( dot ).toLowerCase() : '';
-
-}
-
-function singleThreadArgs( args ) {
-
-	const result = [];
-
-	for ( let index = 0; index < args.length; index ++ ) {
-
-		const arg = args[ index ];
-		if ( arg === '--num_threads' ) {
-
-			index ++;
-			continue;
-
-		}
-
-		if ( arg.startsWith( '--num_threads=' ) ) continue;
-		result.push( arg );
-
-	}
-
-	result.push( '--num_threads=0' );
-	return result;
-
-}
-
-function commandFor( args ) {
-
-	return `cjxl ${ singleThreadArgs( args ).join( ' ' ) }`;
 
 }
 
@@ -80,12 +51,12 @@ function encodeRequest( message, engine ) {
 	} ).then( async ( prepared ) => {
 
 		const started = Date.now();
-		const args = singleThreadArgs( prepared.args );
+		const args = threadArgs( prepared.args, message.threads );
 		const command = `cjxl ${ args.join( ' ' ) }`;
 		let result;
 		try {
 
-			result = await engine.runTool( 'cjxl', args, prepared.files, [ 'output.jxl' ] );
+			result = await engine.runTool( 'cjxl', args, prepared.files, [ 'output.jxl' ], { threads: message.threads } );
 
 		} catch ( error ) {
 
@@ -124,7 +95,7 @@ async function preview( message, engine ) {
 	let decoded;
 	try {
 
-		decoded = await engine.runTool( 'djxl', [ 'output.jxl', 'preview.png', '--num_threads=0' ], new Map( [ [ 'output.jxl', jxlBytes ] ] ), [ 'preview.png' ] );
+		decoded = await engine.runTool( 'djxl', [ 'output.jxl', 'preview.png' ], new Map( [ [ 'output.jxl', jxlBytes ] ] ), [ 'preview.png' ], { threads: message.threads } );
 
 	} catch ( error ) {
 
@@ -194,7 +165,7 @@ async function thumbnail( message, engine ) {
 
 		} else if ( extension === '.jxl' ) {
 
-			const decoded = await engine.runTool( 'djxl', [ 'input.jxl', 'thumbnail.png', '--num_threads=0' ], new Map( [ [ 'input.jxl', bytes ] ] ), [ 'thumbnail.png' ] );
+			const decoded = await engine.runTool( 'djxl', [ 'input.jxl', 'thumbnail.png' ], new Map( [ [ 'input.jxl', bytes ] ] ), [ 'thumbnail.png' ], { threads: 0 } );
 			if ( decoded.code !== 0 ) throw new Error( outputMessage( decoded.output ) );
 			const pngBytes = decoded.files.get( 'thumbnail.png' );
 			if ( ! pngBytes ) throw new Error( t( 'error.thumbnailImageMissing' ) );

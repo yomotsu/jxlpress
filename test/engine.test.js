@@ -144,3 +144,32 @@ test( 'failed loadModule can be retried by the next runTool', async () => {
 	assert.strictEqual( loadAttempts, 2 );
 
 } );
+
+test( 'runTool passes threads to --num_threads', async () => {
+	let actualArgs;
+	const filesystem = {
+		mkdir() {},
+		chdir() {},
+		writeFile() {},
+		analyzePath() {
+			return { exists: false };
+		},
+	};
+	const engine = createEngine( {
+		cjxl: {
+			factory: async () => ( {
+				FS: filesystem,
+				callMain( args ) {
+					actualArgs = args;
+					return 0;
+				},
+			} ),
+			loadModule: async () => ( {} ),
+		},
+	} );
+
+	await engine.runTool( 'cjxl', [ 'input.png', 'output.jxl', '--num_threads', '8' ], new Map(), [], { threads: 4 } );
+
+	assert.deepStrictEqual( actualArgs, [ 'input.png', 'output.jxl', '--num_threads=4' ] );
+
+} );
