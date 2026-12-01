@@ -23,12 +23,33 @@ function result( status, inputSize, values = {} ) {
 
 export function createConvert( { pool, store } ) {
 
+	let permissionPromise = null;
+	const ensureDirectoryPermission = () => {
+
+		if ( permissionPromise ) return permissionPromise;
+		let check;
+		try {
+
+			check = Promise.resolve( store.ensureDirectoryPermission() );
+
+		} catch {
+
+			check = Promise.resolve( false );
+
+		}
+		permissionPromise = check.catch( () => false ).finally( () => permissionPromise = null );
+		return permissionPromise;
+
+	};
+
 	return async ( job ) => {
 
 		const file = getFile( job.input );
 		const inputSize = file.size;
-		if ( job.outputMode === 'folder' && ! await store.ensureDirectoryPermission() ) {
+		if ( job.outputMode === 'folder' && ! await ensureDirectoryPermission() ) {
+
 			return result( 'error', inputSize, { message: DIRECTORY_PERMISSION_MESSAGE } );
+
 		}
 
 		try {
@@ -43,12 +64,14 @@ export function createConvert( { pool, store } ) {
 			}, [ bytes.buffer ] );
 
 			if ( response.status !== 'done' ) {
+
 				return result( response.status, inputSize, {
 					message: response.message || '',
 					log: response.log || '',
 					command: response.command || '',
 					elapsed: response.elapsed ?? null,
 				} );
+
 			}
 
 			if ( job.outputMode === 'folder' ) {

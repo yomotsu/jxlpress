@@ -2,6 +2,7 @@ import cjxlWasmUrl from '../../vendor/cjxl/wasm/cjxl.wasm?url';
 import djxlWasmUrl from '../../vendor/cjxl/wasm/djxl.wasm?url';
 import { DEFAULT_OPTIONS, NATIVE_EXTENSIONS, DECODED_EXTENSIONS, HEIF_EXTENSIONS } from '../shared/cjxl-args.mjs';
 import { registerFiles, filesFromDrop, getFile } from './file-registry.mjs';
+import { createLimiter } from './limit.mjs';
 import { WorkerPool } from './worker-pool.mjs';
 import { createConvert } from './convert.mjs';
 import { createZip } from './zip.mjs';
@@ -16,7 +17,7 @@ const features = {
 	revealTitle: 'ダウンロード',
 	revealIcon: '↓',
 	webNotice: true,
-	concurrency: Math.min( 4, Math.max( 1, navigator.hardwareConcurrency - 1 ) ),
+	concurrency: Math.min( 4, Math.max( 1, ( navigator.hardwareConcurrency || 2 ) - 1 ) ),
 	dropEntries: true,
 };
 const acceptedExtensions = [ ...NATIVE_EXTENSIONS, ...DECODED_EXTENSIONS, ...HEIF_EXTENSIONS ];
@@ -25,6 +26,7 @@ let convertPool = null;
 let previewPool = null;
 let thumbnailPool = null;
 let convertFunction = null;
+const limitThumbnail = createLimiter( 4 );
 let previewSerial = 0;
 let thumbnailSerial = 0;
 let clipboardFiles = [];
@@ -149,11 +151,14 @@ const api = {
 			input.hidden = true;
 			document.body.append( input );
 			let settled = false;
+			let focusTimeout = null;
+			const supportsCancel = 'oncancel' in input;
 
 			const finish = ( paths ) => {
 
 				if ( settled ) return;
 				settled = true;
+				if ( focusTimeout !== null ) clearTimeout( focusTimeout );
 				window.removeEventListener( 'focus', onFocus );
 				input.removeEventListener( 'change', onChange );
 				input.removeEventListener( 'cancel', onCancel );
@@ -163,15 +168,19 @@ const api = {
 			};
 			const onChange = () => finish( registerFiles( [ ...input.files ] ).map( ( file ) => file.path ) );
 			const onCancel = () => finish( [] );
-			const onFocus = () => setTimeout( () => {
+			const onFocus = () => {
 
-				if ( ! settled ) finish( input.files && input.files.length ? registerFiles( [ ...input.files ] ).map( ( file ) => file.path ) : [] );
+				focusTimeout = setTimeout( () => {
 
-			}, 0 );
+					if ( ! settled ) finish( input.files && input.files.length ? registerFiles( [ ...input.files ] ).map( ( file ) => file.path ) : [] );
+
+				}, 500 );
+
+			};
 
 			input.addEventListener( 'change', onChange, { once: true } );
 			input.addEventListener( 'cancel', onCancel, { once: true } );
-			window.addEventListener( 'focus', onFocus, { once: true } );
+			if ( ! supportsCancel ) window.addEventListener( 'focus', onFocus, { once: true } );
 			input.click();
 
 		} );
@@ -226,7 +235,14 @@ const api = {
 		try {
 
 			const [ cjxlResponse, djxlResponse ] = await Promise.all( [ fetch( cjxlWasmUrl ), fetch( djxlWasmUrl ) ] );
-			if ( ! cjxlResponse.ok || ! djxlResponse.ok ) return null;
+			const responses = [ cjxlResponse, djxlResponse ];
+			if ( ! cjxlResponse.ok || ! djxlResponse.ok ) {
+
+				await Promise.allSettled( responses.map( ( response ) => response.body?.cancel() ) );
+				return null;
+
+			}
+			await Promise.allSettled( responses.map( ( response ) => response.body?.cancel() ) );
 			return { path: 'cjxl.wasm', djxlPath: 'djxl.wasm' };
 
 		} catch {
@@ -258,11 +274,15 @@ const api = {
 	},
 	async thumbnail( path ) {
 
-		const file = getFile( path );
-		const bytes = new Uint8Array( await file.arrayBuffer() );
-		const id = `thumbnail-${ ++ thumbnailSerial }`;
-		const response = await getThumbnailPool().run( id, { type: 'thumbnail', inputName: path, bytes, size: 160 }, [ bytes.buffer ] );
-		return response.status === 'done' ? response.dataUrl : null;
+		return limitThumbnail( async () => {
+
+			const file = getFile( path );
+			const bytes = new Uint8Array( await file.arrayBuffer() );
+			const id = `thumbnail-${ ++ thumbnailSerial }`;
+			const response = await getThumbnailPool().run( id, { type: 'thumbnail', inputName: path, bytes, size: 160 }, [ bytes.buffer ] );
+			return response.status === 'done' ? response.dataUrl : null;
+
+		} );
 
 	},
 	async open( kind ) {
