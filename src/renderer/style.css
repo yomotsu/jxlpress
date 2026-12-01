@@ -501,6 +501,10 @@ input[type=checkbox], input[type=radio] {
 	font-size: 12px;
 }
 
+.grid label[hidden] {
+	display: none;
+}
+
 .grid input[type=number] {
 	width: 100%;
 	text-align: left;

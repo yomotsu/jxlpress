@@ -18,6 +18,9 @@
 		"prestart": "node scripts/patch-electron-name.mjs",
 		"start": "electron .",
 		"test": "node --test test/*.test.js",
+		"web:dev": "vite",
+		"web:build": "vite build",
+		"web:preview": "vite preview",
 		"fetch-cjxl": "node scripts/fetch-cjxl.mjs",
 		"dist": "electron-builder",
 		"dist:mac": "electron-builder --mac",
@@ -108,7 +111,8 @@
 	},
 	"devDependencies": {
 		"electron": "^45.4.1",
-		"electron-builder": "^26.18.0"
+		"electron-builder": "^26.18.0",
+		"vite": "8.3.8"
 	},
 	"allowScripts": {
 		"electron@45.4.1": true

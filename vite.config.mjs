@@ -1,0 +1,106 @@
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vite';
+
+const repoRoot = dirname( fileURLToPath( import.meta.url ) );
+const rendererRoot = resolve( repoRoot, 'src/renderer' );
+const packageJson = JSON.parse( readFileSync( resolve( repoRoot, 'package.json' ), 'utf8' ) );
+const wasmDirectory = resolve( repoRoot, 'vendor/cjxl/wasm' );
+const requiredWasmFiles = [ 'cjxl.mjs', 'cjxl.wasm', 'djxl.mjs', 'djxl.wasm' ];
+const nodeModuleShimId = '\0jxlpress-node-module-shim';
+
+function nodeModuleShimPlugin() {
+
+	return {
+		name: 'jxlpress-browser-node-module-shim',
+		enforce: 'pre',
+		resolveId( source ) {
+
+			if ( source === 'node:module' ) return nodeModuleShimId;
+
+		},
+		load( id ) {
+
+			if ( id !== nodeModuleShimId ) return;
+			return "export function createRequire() { throw new Error( 'Node.js modules are unavailable in the browser.' ); }";
+
+		},
+	};
+
+}
+
+function webBuildPlugin() {
+
+	let outputDirectory;
+
+	return {
+		name: 'jxlpress-web-build-files',
+		configResolved( config ) {
+
+			outputDirectory = resolve( config.root, config.build.outDir );
+
+		},
+		buildStart() {
+
+			const missingFiles = requiredWasmFiles.filter( ( file ) => ! existsSync( resolve( wasmDirectory, file ) ) );
+			if ( missingFiles.length > 0 ) {
+
+				this.error( `Missing WebAssembly engine files: ${ missingFiles.join( ', ' ) }. npm run build-cjxl-wasm を実行してください。` );
+
+			}
+
+		},
+		transformIndexHtml: {
+			order: 'pre',
+			handler( html ) {
+
+				return html
+					.replace( '<script type="module" src="renderer.js"></script>', '<script type="module" src="../web/main.js"></script>' )
+					.replace( "script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:" )
+					.replace( '<title>JXLPress</title>', '<title>JXLPress Web</title>' );
+
+			},
+
+		},
+		writeBundle() {
+
+			const outputLicensesDirectory = resolve( outputDirectory, 'licenses' );
+			mkdirSync( outputLicensesDirectory, { recursive: true } );
+			for ( const file of [ 'THIRD_PARTY_NOTICES.txt', 'GPL-3.0.txt', 'LGPL-3.0.txt' ] ) {
+
+				copyFileSync( resolve( repoRoot, 'licenses', file ), resolve( outputLicensesDirectory, file ) );
+
+			}
+
+			copyFileSync( resolve( repoRoot, 'LICENSE' ), resolve( outputLicensesDirectory, 'LICENSE.txt' ) );
+
+		},
+	};
+
+}
+
+export default defineConfig( {
+	root: rendererRoot,
+	base: './',
+	plugins: [ nodeModuleShimPlugin(), webBuildPlugin() ],
+	define: {
+		__APP_VERSION__: JSON.stringify( packageJson.version ),
+	},
+	server: {
+		fs: {
+			allow: [ repoRoot ],
+		},
+	},
+	worker: {
+		format: 'es',
+		plugins: () => [ nodeModuleShimPlugin() ],
+	},
+	build: {
+		outDir: '../../dist-web',
+		emptyOutDir: true,
+		rollupOptions: {
+			external: [ /^node:/ ],
+		},
+	},
+} );
