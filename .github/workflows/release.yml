@@ -13,6 +13,7 @@ permissions:
 
 env:
   # libjxl release bundled as cjxl / djxl. Keep licenses/THIRD_PARTY_NOTICES.txt in sync when changing it.
+  # Keep LIBJXL_TAG in pages.yml in sync.
   LIBJXL_TAG: v0.13.0
 
 jobs:

@@ -5,6 +5,11 @@ JXLPress itself is distributed under the MIT License (see LICENSE).
 Source code: https://github.com/yomotsu/jxlpress
 It bundles the third-party software listed below.
 
+The browser version runs libjxl's cjxl / djxl built with Emscripten for
+WebAssembly. It links libjxl's bundled third_party libraries Brotli, Highway,
+and skcms, the Emscripten ports of libpng and zlib (libjxl's CMake adds
+-sUSE_LIBPNG=1), and statically linked GIFLIB 5.2.2.
+
 ------------------------------------------------------------------------
 LGPL-3.0 components
 ------------------------------------------------------------------------
@@ -16,6 +21,9 @@ libheif — LGPL-3.0
   https://github.com/strukturag/libheif
 libde265 — LGPL-3.0
   https://github.com/strukturag/libde265
+
+The browser version serves libheif-js as a separate JavaScript file at
+assets/wasm-bundle-<hash>.js.
 
 These libraries are used, unmodified, to decode HEIC / HEIF images. They are
 shipped as separate files outside the application archive, at
@@ -29,7 +37,7 @@ The full license texts are included as LGPL-3.0.txt and GPL-3.0.txt
 (the LGPL-3.0 is a set of additional permissions on top of the GPL-3.0).
 
 ------------------------------------------------------------------------
-libjxl (cjxl / djxl) 0.13.0 — BSD-3-Clause
+libjxl (cjxl / djxl) 0.13.0 — BSD-3-Clause (browser WebAssembly)
   https://github.com/libjxl/libjxl
 ------------------------------------------------------------------------
 
@@ -85,7 +93,7 @@ rights granted to you under this License for this implementation of JPEG XL
 shall terminate as of the date such litigation is filed.
 
 ------------------------------------------------------------------------
-Brotli — MIT
+Brotli — MIT (browser WebAssembly)
   https://github.com/google/brotli
 ------------------------------------------------------------------------
 
@@ -110,7 +118,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Highway — Apache-2.0 OR BSD-3-Clause
+Highway — Apache-2.0 OR BSD-3-Clause (browser WebAssembly)
   https://github.com/google/highway
 ------------------------------------------------------------------------
 
@@ -142,7 +150,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------
-skcms — BSD-3-Clause
+skcms — BSD-3-Clause (browser WebAssembly)
   https://skia.googlesource.com/skcms
 ------------------------------------------------------------------------
 
@@ -177,7 +185,7 @@ skcms — BSD-3-Clause
 --------------------------------------------------------------------------------
 
 ------------------------------------------------------------------------
-libpng — libpng License
+libpng — libpng License (Emscripten port, browser WebAssembly)
   http://www.libpng.org/pub/png/libpng.html
 ------------------------------------------------------------------------
 
@@ -317,7 +325,7 @@ this source code in a product, acknowledgment is not required but would
 be appreciated.
 
 ------------------------------------------------------------------------
-zlib — Zlib
+zlib — Zlib (Emscripten port, browser WebAssembly)
   https://zlib.net/
 ------------------------------------------------------------------------
 
@@ -345,7 +353,7 @@ Copyright notice:
   jloup@gzip.org          madler@alumni.caltech.edu
 
 ------------------------------------------------------------------------
-GIFLIB 5.2.2 — MIT
+GIFLIB 5.2.2 — MIT (browser WebAssembly)
   https://giflib.sourceforge.net/
 ------------------------------------------------------------------------
 
@@ -368,6 +376,16 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+------------------------------------------------------------------------
+Emscripten runtime — MIT / University of Illinois/NCSA dual license
+  https://github.com/emscripten-core/emscripten/blob/main/LICENSE
+------------------------------------------------------------------------
+
+The browser version uses the Emscripten runtime generated for the libjxl
+WebAssembly build. Emscripten is available under the MIT License and the
+University of Illinois/NCSA Open Source License; the license text is at the
+URL above.
 
 ------------------------------------------------------------------------
 libjpeg-turbo (Windows build of cjxl / djxl) — IJG / BSD-3-Clause / Zlib

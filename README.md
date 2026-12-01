@@ -2,6 +2,8 @@
 
 JPEG XL への変換を行う Windows / macOS 向け Electron デスクトップアプリです。画像の変換には libjxl の `cjxl`、プレビューの復号には `djxl` を使います。
 
+ブラウザ版: https://yomotsu.github.io/jxlpress/
+
 作者: [yomotsu](https://github.com/yomotsu) ・ ダウンロード: [Releases](https://github.com/yomotsu/jxlpress/releases) ・ 不具合の報告: [Issues](https://github.com/yomotsu/jxlpress/issues)
 
 ## ライセンス
@@ -29,6 +31,14 @@ HEVC（HEIC）のデコードには特許ライセンス上の論点がありま
 ## 利用者向け
 
 起動時に GitHub Releases を確認し、新しい版があるときだけウィンドウ右下に「新しいバージョンがあります」と表示します（押すとダウンロードページが開きます）。自動ではインストールしません。ヘルプ →「アップデートを確認…」からも確認できます。更新確認でアプリが通信する先は `api.github.com` のみで、送る情報は User-Agent に含まれるアプリのバージョンだけです。
+
+### ブラウザ版
+
+インストール不要で利用できます。画像はブラウザ内で処理され、サーバーへ送信されません。
+
+「元と同じ場所」には保存できません。フォルダへの直接保存は Chrome / Edge のみ対応し、それ以外のブラウザでは個別ダウンロードまたは ZIP で保存します。
+
+大きな画像はブラウザのメモリ不足で処理できない場合があるため、その場合はデスクトップ版を推奨します。スレッド数は指定できません。
 
 ### Download
 
@@ -62,6 +72,21 @@ npm start
 ```
 
 開発時は `vendor/cjxl/<platform>-<arch>/` の同梱用バイナリを使い、なければ PATH 上の `cjxl` / `djxl` を使います。
+
+### ブラウザ版の開発
+
+まず libjxl の `cjxl` / `djxl` を WebAssembly にビルドします。初回は emsdk などの取得とビルドに時間がかかり、作業ファイルは `.build-cjxl-wasm/` に置かれます。
+
+```sh
+npm run build-cjxl-wasm
+npm run web:dev
+npm run web:build
+npm run web:preview
+```
+
+ビルド出力は `dist-web/` です。`node scripts/compare-wasm.mjs <native cjxl> <native djxl> <files...>` で、WASM 版とネイティブ版の変換結果を比較できます。
+
+GitHub Pages を使うには、リポジトリ設定の Pages で Source を「GitHub Actions」にします。デプロイはタグの push または Actions からの手動実行で行われます。
 
 ### 同梱する libjxl の用意
 
