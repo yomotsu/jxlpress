@@ -1401,6 +1401,18 @@ function setupPreviewEvents() {
 
 		if ( isTextEntry( event.target ) ) return;
 
+		// Enter converts the checked items that are not converted yet. Buttons, links,
+		// selects and summaries keep their own Enter; checkboxes do not have one.
+		if ( event.key === 'Enter' ) {
+
+			if ( event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ) return;
+			if ( event.target instanceof Element && event.target.closest( 'button, a, select, summary' ) ) return;
+			event.preventDefault();
+			convertItems( { unconvertedOnly: true } );
+			return;
+
+		}
+
 		if ( event.key !== 'Delete' && event.key !== 'Backspace' ) return;
 		if ( event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ) return;
 		const checkedItems = [ ...rows.values() ].filter( ( item ) => item.checked );
@@ -1414,7 +1426,8 @@ function setupPreviewEvents() {
 
 }
 
-async function convertItems() {
+// unconvertedOnly: skip items that are already done or skipped (used by the Enter key).
+async function convertItems( { unconvertedOnly = false } = {} ) {
 
 	if ( convertRunning || ! cjxlInfo ) return;
 	if ( settings.outputMode === 'folder' && ! settings.outputDir ) {
@@ -1425,7 +1438,7 @@ async function convertItems() {
 		return;
 	}
 
-	const queue = [ ...rows.values() ].filter( ( item ) => item.checked );
+	const queue = [ ...rows.values() ].filter( ( item ) => item.checked && ! ( unconvertedOnly && [ 'done', 'skipped' ].includes( item.status ) ) );
 	if ( queue.length === 0 ) return;
 
 	const optionsSnapshot = { ...options };
@@ -1568,7 +1581,7 @@ function setupEvents() {
 		window.api.saveZip( outputs ).catch( ( error ) => showTransientSummary( `ZIP を保存できません: ${ error.message }` ) );
 
 	} );
-	elements.convert.addEventListener( 'click', convertItems );
+	elements.convert.addEventListener( 'click', () => convertItems() );
 	elements.cancel.addEventListener( 'click', async () => {
 
 		cancelRequested = true;
