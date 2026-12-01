@@ -19,7 +19,7 @@ test( 'engineNamesForRequest selects only the engines needed by each job', () =>
 
 } );
 
-test( 'engine resource loader caches requested modules and threaded glue', async () => {
+test( 'threaded engine resource loader defers single-thread modules', async () => {
 
 	const fetchCalls = [];
 	const compileCalls = [];
@@ -48,17 +48,15 @@ test( 'engine resource loader caches requested modules and threaded glue', async
 	const first = await loader( request, true );
 	const second = await loader( request, true );
 
-	assert.deepStrictEqual( Object.keys( first.single ), [ 'cjxl' ] );
+	assert.deepStrictEqual( Object.keys( first.single ), [] );
 	assert.deepStrictEqual( Object.keys( first.threaded ), [ 'cjxl' ] );
 	assert.deepStrictEqual( Object.keys( first.threadedGlue ), [ 'cjxl' ] );
-	assert.strictEqual( first.single.cjxl.compiledFrom, '/cjxl.wasm' );
 	assert.strictEqual( first.threaded.cjxl.compiledFrom, '/wasm-mt/cjxl.wasm?v=1' );
 	assert.strictEqual( first.threadedGlue.cjxl, 'source:/wasm-mt/cjxl.js?v=1' );
-	assert.strictEqual( second.single.cjxl, first.single.cjxl );
 	assert.strictEqual( second.threaded.cjxl, first.threaded.cjxl );
 	assert.strictEqual( second.threadedGlue.cjxl, first.threadedGlue.cjxl );
-	assert.deepStrictEqual( compileCalls.sort(), [ '/cjxl.wasm', '/wasm-mt/cjxl.wasm?v=1' ] );
-	assert.deepStrictEqual( fetchCalls.sort(), [ '/cjxl.wasm', '/wasm-mt/cjxl.js?v=1', '/wasm-mt/cjxl.wasm?v=1' ] );
+	assert.deepStrictEqual( compileCalls, [ '/wasm-mt/cjxl.wasm?v=1' ] );
+	assert.deepStrictEqual( fetchCalls.sort(), [ '/wasm-mt/cjxl.js?v=1', '/wasm-mt/cjxl.wasm?v=1' ] );
 
 } );
 

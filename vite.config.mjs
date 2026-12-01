@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFi
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
-import { cacheVersion, precacheList, renderServiceWorker } from './src/web/precache.mjs';
+import { cacheVersion, precacheEntries, renderServiceWorker } from './src/web/precache.mjs';
 
 const repoRoot = dirname( fileURLToPath( import.meta.url ) );
 const rendererRoot = resolve( repoRoot, 'src/renderer' );
@@ -173,15 +173,15 @@ function webBuildPlugin() {
 			}
 
 			const outputFiles = listFiles( outputDirectory );
-			const cacheFiles = outputFiles.filter( ( file ) => file !== 'coi-sw.js' );
-			const files = precacheList( outputFiles );
+			const cacheFiles = outputFiles.filter( ( file ) => file !== 'coi-sw.js' ).map( ( file ) => ( {
+				path: file,
+				bytes: readFileSync( resolve( outputDirectory, file ) ),
+			} ) );
+			const files = precacheEntries( cacheFiles );
 			const template = readFileSync( resolve( repoRoot, 'src/web/service-worker.js' ), 'utf8' );
 			// Hash the generated worker without its self-referential cache version.
 			const serviceWorkerSource = renderServiceWorker( template, { files, version: '__VERSION__' } );
-			const version = cacheVersion( [ ...cacheFiles.map( ( file ) => ( {
-				path: file,
-				bytes: readFileSync( resolve( outputDirectory, file ) ),
-			} ) ), { path: 'coi-sw.js', bytes: Buffer.from( serviceWorkerSource, 'utf8' ) } ] );
+			const version = cacheVersion( [ ...cacheFiles, { path: 'coi-sw.js', bytes: Buffer.from( serviceWorkerSource, 'utf8' ) } ] );
 			writeFileSync( resolve( outputDirectory, 'coi-sw.js' ), renderServiceWorker( template, { files, version } ) );
 
 		},

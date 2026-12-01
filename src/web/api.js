@@ -34,6 +34,26 @@ try {
 	// Service workers may be unavailable in the current context.
 }
 
+let lastServiceWorkerController = serviceWorker?.controller || null;
+let updateActivationRequested = false;
+let updateWasAdvertised = false;
+
+if ( serviceWorker ) serviceWorker.addEventListener( 'controllerchange', () => {
+
+	const controller = serviceWorker.controller;
+	if ( controller === lastServiceWorkerController ) return;
+	const hadController = Boolean( lastServiceWorkerController );
+	lastServiceWorkerController = controller;
+	if ( ! hadController || updateActivationRequested ) {
+		updateActivationRequested = false;
+		return;
+	}
+
+	updateWasAdvertised = true;
+	window.dispatchEvent( new CustomEvent( 'jxlpress:update-available' ) );
+
+} );
+
 const isDevelopment = import.meta.env.DEV;
 const isolated = ! isDevelopment && globalThis.crossOriginIsolated === true;
 const isolationStatus = isDevelopment ? 'unavailable' : await ensureIsolation( {
@@ -113,7 +133,7 @@ let clipboardSerial = 0;
 
 function createPool( size ) {
 
-	return new WorkerPool( () => new Worker( new URL( './engine-worker.js', import.meta.url ), { type: 'module' } ), size );
+	return new WorkerPool( () => new Worker( new URL( './engine-worker.js', import.meta.url ), { type: 'module' } ), size, ( request ) => loadEngineResources( request.message, false ) );
 
 }
 
@@ -302,7 +322,12 @@ const api = {
 		try {
 
 			const registration = await serviceWorker.getRegistration();
-			if ( await checkForWaitingWorker( registration ) ) return { status: 'available', version: '', url: '' };
+			if ( await checkForWaitingWorker( registration ) ) {
+
+				updateWasAdvertised = true;
+				return { status: 'available', version: '', url: '' };
+
+			}
 
 		} catch {
 
@@ -320,7 +345,33 @@ const api = {
 		try {
 
 			const registration = await serviceWorker.getRegistration();
-			return activateWaitingWorker( registration, { serviceWorker, reload: () => location.reload() } );
+			if ( ! registration?.waiting || registration.waiting.state === 'redundant' ) {
+
+				if ( updateWasAdvertised ) {
+
+					location.reload();
+					return true;
+
+				}
+
+				return false;
+
+			}
+
+			updateActivationRequested = true;
+			const activated = activateWaitingWorker( registration, { serviceWorker, reload: () => location.reload() } );
+			if ( ! activated ) {
+
+				updateActivationRequested = false;
+				if ( updateWasAdvertised && ( ! registration?.waiting || registration.waiting.state === 'redundant' ) ) {
+
+					location.reload();
+					return true;
+
+				}
+
+			}
+			return activated;
 
 		} catch {
 

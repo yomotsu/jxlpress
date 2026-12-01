@@ -3,15 +3,36 @@
 const PRECACHE = self.__PRECACHE__;
 const VERSION = self.__VERSION__;
 const INSTALL_PLAN = self.__INSTALL_PLAN__;
+const PRECACHE_PATH_FOR = self.__PRECACHE_PATH_FOR__;
+const SHOULD_CACHE_DIGEST = self.__SHOULD_CACHE_DIGEST__;
+const HAS_NEWER_WORKER = self.__HAS_NEWER_WORKER__;
 const CACHE_NAME = `jxlpress-${ VERSION }`;
 const BODYLESS_STATUSES = new Set( [ 101, 103, 204, 205, 304 ] );
 const PAGE_URL = new URL( './', self.registration.scope );
-const PRECACHE_REQUESTS = new Map( PRECACHE.map( ( path ) => {
+const PRECACHE_PATHS = PRECACHE.map( ( entry ) => new URL( entry.path, self.registration.scope ).pathname );
+const PRECACHE_REQUESTS = new Map( PRECACHE.map( ( entry ) => {
 
-	const url = new URL( path, self.registration.scope );
-	return [ url.pathname, new Request( url.href ) ];
+	const url = new URL( entry.path, self.registration.scope );
+	return [ url.pathname, { request: new Request( url.href ), digest: entry.digest } ];
 
 } ) );
+
+function integrityRequest( entry ) {
+
+	return new Request( new URL( entry.path, self.registration.scope ).href, { cache: 'reload', integrity: entry.digest } );
+
+}
+
+function digestFor( bytes ) {
+
+	return self.crypto.subtle.digest( 'SHA-256', bytes ).then( ( digest ) => {
+
+		const binary = String.fromCharCode( ...new Uint8Array( digest ) );
+		return `sha256-${ btoa( binary ) }`;
+
+	} );
+
+}
 
 self.addEventListener( 'install', ( event ) => {
 
@@ -21,7 +42,7 @@ self.addEventListener( 'install', ( event ) => {
 		if ( installPlan.cacheBeforeActivation ) {
 
 			const cache = await caches.open( CACHE_NAME );
-			await cache.addAll( PRECACHE.map( ( path ) => new Request( new URL( path, self.registration.scope ).href, { cache: 'reload' } ) ) );
+			await cache.addAll( PRECACHE.map( integrityRequest ) );
 			return;
 
 		}
@@ -34,15 +55,19 @@ self.addEventListener( 'install', ( event ) => {
 
 async function precacheMissing() {
 
-	const cache = await caches.open( CACHE_NAME );
-	await Promise.all( PRECACHE.map( async ( path ) => {
+	if ( HAS_NEWER_WORKER( self.registration, self ) ) return;
 
-		const request = new Request( new URL( path, self.registration.scope ).href, { cache: 'reload' } );
+	const cache = await caches.open( CACHE_NAME );
+	await Promise.all( PRECACHE.map( async ( entry ) => {
+
+		if ( HAS_NEWER_WORKER( self.registration, self ) ) return;
+		const request = integrityRequest( entry );
 		try {
 
-			if ( await cache.match( request, { ignoreSearch: true } ) ) return;
+			if ( await cache.match( new Request( new URL( entry.path, self.registration.scope ).href ), { ignoreSearch: true } ) ) return;
+			if ( HAS_NEWER_WORKER( self.registration, self ) ) return;
 			const response = await fetch( request );
-			if ( response.status === 200 ) await cache.put( request, response );
+			if ( response.status === 200 && ! HAS_NEWER_WORKER( self.registration, self ) ) await cache.put( request, response );
 
 		} catch {
 			// Retry failed resources the next time the page asks for precaching.
@@ -84,18 +109,15 @@ function withIsolationHeaders( response ) {
 
 	if ( BODYLESS_STATUSES.has( response.status ) ) return Promise.resolve( new Response( null, { status: response.status, statusText: response.statusText, headers } ) );
 
+	// Read the body fully: WebKit does not run module Worker scripts returned as streams by a Service Worker.
 	return response.arrayBuffer().then( ( body ) => new Response( body, { status: response.status, statusText: response.statusText, headers } ) );
 
 }
 
 function precacheRequestFor( request ) {
 
-	if ( request.method !== 'GET' ) return null;
-	if ( request.mode === 'navigate' ) return PRECACHE_REQUESTS.get( PAGE_URL.pathname ) || null;
-
-	const url = new URL( request.url );
-	if ( url.origin !== PAGE_URL.origin ) return null;
-	return PRECACHE_REQUESTS.get( url.pathname ) || null;
+	const pathname = PRECACHE_PATH_FOR( request, PAGE_URL.origin, PRECACHE_PATHS );
+	return pathname ? PRECACHE_REQUESTS.get( pathname ) || null : null;
 
 }
 
@@ -140,23 +162,23 @@ self.addEventListener( 'fetch', ( event ) => {
 
 			}
 
-			if ( request.mode === 'navigate' ) {
-
-				const pageRequest = PRECACHE_REQUESTS.get( PAGE_URL.pathname );
-				const pageResponse = pageRequest ? await cache.match( pageRequest, { ignoreSearch: true } ) : null;
-				if ( pageResponse ) {
-
-					finishCacheWrite();
-					return withIsolationHeaders( pageResponse );
-
-				}
-
-			}
-
 			const response = await fetch( request );
 			if ( cacheKey && response.status === 200 ) {
 
-				cache.put( cacheKey, response.clone() ).catch( () => {} ).then( finishCacheWrite );
+				( async () => {
+
+					try {
+
+						const actualDigest = await digestFor( await response.clone().arrayBuffer() );
+						if ( SHOULD_CACHE_DIGEST( cacheKey.digest, actualDigest, HAS_NEWER_WORKER( self.registration, self ) ) ) await cache.put( cacheKey.request, response.clone() );
+
+					} catch {
+						// The response can still be used even when it cannot be verified for caching.
+					}
+
+					finishCacheWrite();
+
+				} )();
 
 			} else {
 
@@ -167,6 +189,25 @@ self.addEventListener( 'fetch', ( event ) => {
 			return withIsolationHeaders( response );
 
 		} catch ( error ) {
+
+			if ( request.mode === 'navigate' ) {
+
+				try {
+
+					const pageEntry = PRECACHE_REQUESTS.get( PAGE_URL.pathname );
+					const pageResponse = pageEntry ? await ( await caches.open( CACHE_NAME ) ).match( pageEntry.request, { ignoreSearch: true } ) : null;
+					if ( pageResponse ) {
+
+						finishCacheWrite();
+						return withIsolationHeaders( pageResponse );
+
+					}
+
+				} catch {
+					// The page fallback is optional when the cache itself is unavailable.
+				}
+
+			}
 
 			finishCacheWrite();
 			throw error;

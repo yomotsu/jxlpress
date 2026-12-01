@@ -83,6 +83,34 @@ test( 'runs jobs up to pool size in parallel', async () => {
 
 } );
 
+test( 'worker can request single-thread resources during a job', async () => {
+
+	const workers = [];
+	const requested = [];
+	const pool = new WorkerPool( () => {
+
+		const worker = new FakeWorker();
+		workers.push( worker );
+		return worker;
+
+	}, 1, async ( request ) => {
+
+		requested.push( request );
+		return { single: { cjxl: 'compiled-module' } };
+
+	} );
+	const result = pool.run( 'fallback', { type: 'convert', inputName: 'image.png' } );
+	workers[ 0 ].respond( { type: 'engine-resources-needed', requestId: 1, message: { type: 'convert', inputName: 'image.png' } } );
+	await new Promise( ( resolve ) => setImmediate( resolve ) );
+
+	assert.deepStrictEqual( requested, [ { type: 'engine-resources-needed', requestId: 1, message: { type: 'convert', inputName: 'image.png' } } ] );
+	assert.deepStrictEqual( workers[ 0 ].messages[ 1 ], { type: 'engine-resources-loaded', requestId: 1, resources: { single: { cjxl: 'compiled-module' } } } );
+
+	workers[ 0 ].respond( { status: 'done', threadsUnavailable: true } );
+	assert.deepStrictEqual( await result, { status: 'done', threadsUnavailable: true } );
+
+} );
+
 test( 'cancel terminates and next job runs', async () => {
 
 	const { pool, workers } = makePool( 1 );

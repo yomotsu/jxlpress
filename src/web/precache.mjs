@@ -12,6 +12,43 @@ export function precacheList( files ) {
 
 }
 
+export function precacheEntries( entries ) {
+
+	const filesByPath = new Map( entries.map( ( entry ) => [ entry.path, entry.bytes ] ) );
+	const files = precacheList( entries.map( ( entry ) => entry.path ) );
+
+	return files.map( ( path ) => {
+
+		const bytes = path === './' ? filesByPath.get( 'index.html' ) : filesByPath.get( path );
+		if ( ! bytes ) throw new Error( `Missing precache file: ${ path }` );
+		const digest = createHash( 'sha256' ).update( Buffer.from( bytes.buffer, bytes.byteOffset, bytes.byteLength ) ).digest( 'base64' );
+		return { path, digest: `sha256-${ digest }` };
+
+	} );
+
+}
+
+export function precachePathFor( request, origin, pathnames ) {
+
+	if ( request.method !== 'GET' ) return null;
+	const url = new URL( request.url );
+	if ( url.origin !== origin || ! pathnames.includes( url.pathname ) ) return null;
+	return url.pathname;
+
+}
+
+export function shouldCacheDigest( expectedDigest, actualDigest, hasNewerWorker ) {
+
+	return ! hasNewerWorker && expectedDigest === actualDigest;
+
+}
+
+export function hasNewerWorker( registration, currentWorker ) {
+
+	return Boolean( registration && ( registration.waiting && registration.waiting !== currentWorker || registration.installing && registration.installing !== currentWorker ) );
+
+}
+
 export function cacheVersion( entries ) {
 
 	const hash = createHash( 'sha256' );
@@ -59,10 +96,16 @@ export function renderServiceWorker( template, { files, version } ) {
 		throw new Error( 'Service worker template is missing self.__INSTALL_PLAN__.' );
 
 	}
+	if ( ! template.includes( 'self.__PRECACHE_PATH_FOR__' ) ) throw new Error( 'Service worker template is missing self.__PRECACHE_PATH_FOR__.' );
+	if ( ! template.includes( 'self.__SHOULD_CACHE_DIGEST__' ) ) throw new Error( 'Service worker template is missing self.__SHOULD_CACHE_DIGEST__.' );
+	if ( ! template.includes( 'self.__HAS_NEWER_WORKER__' ) ) throw new Error( 'Service worker template is missing self.__HAS_NEWER_WORKER__.' );
 
 	return template
 		.replaceAll( 'self.__PRECACHE__', JSON.stringify( files ) )
 		.replaceAll( 'self.__VERSION__', JSON.stringify( version ) )
-		.replaceAll( 'self.__INSTALL_PLAN__', `(${ serviceWorkerInstallPlan.toString() })` );
+		.replaceAll( 'self.__INSTALL_PLAN__', `(${ serviceWorkerInstallPlan.toString() })` )
+		.replaceAll( 'self.__PRECACHE_PATH_FOR__', `(${ precachePathFor.toString() })` )
+		.replaceAll( 'self.__SHOULD_CACHE_DIGEST__', `(${ shouldCacheDigest.toString() })` )
+		.replaceAll( 'self.__HAS_NEWER_WORKER__', `(${ hasNewerWorker.toString() })` );
 
 }

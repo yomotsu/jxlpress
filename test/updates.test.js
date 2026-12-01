@@ -136,9 +136,11 @@ test( 'activateWaitingWorker posts skip-waiting and reloads once after controlle
 	const waiting = new FakeWorker( 'installed' );
 	const registration = { waiting };
 	const listeners = new Map();
+	let controllerListenerAdds = 0;
 	const serviceWorker = {
 		addEventListener( type, listener ) {
 
+			controllerListenerAdds ++;
 			listeners.set( type, listener );
 
 		},
@@ -155,13 +157,38 @@ test( 'activateWaitingWorker posts skip-waiting and reloads once after controlle
 		reloadCalls ++;
 
 	} } ), true );
+	assert.equal( activateWaitingWorker( registration, { serviceWorker, reload() {
+
+		reloadCalls ++;
+
+	} } ), true );
 	assert.deepEqual( waiting.messages, [ 'skip-waiting' ] );
+	assert.equal( controllerListenerAdds, 1 );
 	assert.equal( reloadCalls, 0 );
 	const controllerChange = listeners.get( 'controllerchange' );
 	controllerChange();
 	controllerChange();
 	assert.equal( reloadCalls, 1 );
 	assert.equal( listeners.has( 'controllerchange' ), false );
+
+} );
+
+test( 'activateWaitingWorker ignores a redundant waiting worker', async () => {
+
+	const { activateWaitingWorker } = await updatesModule;
+	const waiting = new FakeWorker( 'redundant' );
+	let listenerAdds = 0;
+	const serviceWorker = {
+		addEventListener() {
+
+			listenerAdds ++;
+
+		},
+	};
+
+	assert.equal( activateWaitingWorker( { waiting }, { serviceWorker, reload() {} } ), false );
+	assert.equal( listenerAdds, 0 );
+	assert.deepEqual( waiting.messages, [] );
 
 } );
 
@@ -198,5 +225,23 @@ test( 'renderer omits the update title when version and URL are empty', () => {
 	const source = fs.readFileSync( path.join( root, 'src/renderer/renderer.js' ), 'utf8' );
 	assert.equal( /if \( availableUpdate\.version \|\| availableUpdate\.url \) \{[\s\S]*?elements\.updateLink\.title = t\( 'update\.title'/.test( source ), true );
 	assert.equal( /else elements\.updateLink\.removeAttribute\( 'title' \);/.test( source ), true );
+
+} );
+
+test( 'web update action reloads when an advertised worker is no longer waiting', () => {
+
+	const source = fs.readFileSync( path.join( root, 'src/web/api.js' ), 'utf8' );
+	assert.match( source, /if \( ! registration\?\.waiting \|\| registration\.waiting\.state === 'redundant' \) \{[\s\S]*?if \( updateWasAdvertised \) \{[\s\S]*?location\.reload\(\);/ );
+	assert.match( source, /dispatchEvent\( new CustomEvent\( 'jxlpress:update-available' \) \)/ );
+
+} );
+
+test( 'update control is disabled during conversion', () => {
+
+	const renderer = fs.readFileSync( path.join( root, 'src/renderer/renderer.js' ), 'utf8' );
+	const translations = fs.readFileSync( path.join( root, 'src/shared/i18n.mjs' ), 'utf8' );
+	assert.match( renderer, /elements\.updateLink\.disabled = convertRunning/ );
+	assert.match( translations, /'update\.conversionRunning': '変換が終わってから更新してください。'/ );
+	assert.match( translations, /'update\.conversionRunning': 'Finish converting before updating\.'/ );
 
 } );

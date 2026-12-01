@@ -1,3 +1,5 @@
+const activationListeners = new WeakMap();
+
 export async function checkForWaitingWorker( registration, { timeoutMs = 60000 } = {} ) {
 
 	if ( ! registration ) return false;
@@ -50,27 +52,44 @@ export async function checkForWaitingWorker( registration, { timeoutMs = 60000 }
 export function activateWaitingWorker( registration, { serviceWorker, reload } = {} ) {
 
 	const waiting = registration?.waiting;
-	if ( ! waiting || ! serviceWorker || typeof serviceWorker.addEventListener !== 'function' || typeof reload !== 'function' ) return false;
+	if ( ! waiting || waiting.state === 'redundant' || ! serviceWorker || typeof serviceWorker.addEventListener !== 'function' || typeof reload !== 'function' ) return false;
+	if ( activationListeners.has( serviceWorker ) ) return true;
 
 	let reloaded = false;
-	const onControllerChange = () => {
+	const finish = () => {
 
 		if ( reloaded ) return;
 		reloaded = true;
 		serviceWorker.removeEventListener?.( 'controllerchange', onControllerChange );
+		waiting.removeEventListener?.( 'statechange', onWaitingStateChange );
+		activationListeners.delete( serviceWorker );
 		reload();
+
+	};
+	const onControllerChange = () => {
+
+		finish();
+
+	};
+	const onWaitingStateChange = () => {
+
+		if ( waiting.state === 'redundant' ) finish();
 
 	};
 
 	try {
 
+		activationListeners.set( serviceWorker, onControllerChange );
 		serviceWorker.addEventListener( 'controllerchange', onControllerChange );
+		waiting.addEventListener?.( 'statechange', onWaitingStateChange );
 		waiting.postMessage( 'skip-waiting' );
 		return true;
 
 	} catch {
 
 		serviceWorker.removeEventListener?.( 'controllerchange', onControllerChange );
+		waiting.removeEventListener?.( 'statechange', onWaitingStateChange );
+		activationListeners.delete( serviceWorker );
 		return false;
 
 	}

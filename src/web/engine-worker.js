@@ -5,8 +5,12 @@ import { handleMessage } from './engine-jobs.mjs';
 import { setLocale, t } from '../shared/i18n.mjs';
 import { usesThreadedEngine } from './thread-plan.mjs';
 import { runWithThreadFallback } from './thread-fallback.mjs';
+import { engineNamesForRequest } from './engine-resources.mjs';
 
 let activeEngineResources = { single: {}, threaded: {}, threadedGlue: {} };
+let activeEngineRequest = null;
+let resourceRequestSerial = 0;
+const pendingResourceRequests = new Map();
 const threadedGlueBlobUrls = new Map();
 
 function moduleFor( name, threaded ) {
@@ -29,6 +33,26 @@ function createSingleThreadEngine() {
 			loadModule: () => moduleFor( 'djxl', false ),
 		},
 	} );
+
+}
+
+async function ensureSingleThreadResources() {
+
+	const names = engineNamesForRequest( activeEngineRequest || {} );
+	const missing = names.filter( ( name ) => ! activeEngineResources.single?.[ name ] );
+	if ( missing.length === 0 ) return;
+
+	const requestId = ++ resourceRequestSerial;
+	const resources = await new Promise( ( resolve, reject ) => {
+
+		pendingResourceRequests.set( requestId, { resolve, reject } );
+		self.postMessage( { type: 'engine-resources-needed', requestId, message: activeEngineRequest } );
+
+	} );
+	activeEngineResources = {
+		...activeEngineResources,
+		single: { ...activeEngineResources.single, ...resources.single },
+	};
 
 }
 
@@ -96,11 +120,17 @@ function getEngine( baseUrl, threaded ) {
 
 	if ( ! singleThreadEnginePromise ) {
 
-		singleThreadEnginePromise = Promise.resolve( createSingleThreadEngine() );
+		singleThreadEnginePromise = ensureSingleThreadResources().then( createSingleThreadEngine ).catch( ( error ) => {
+
+			singleThreadEnginePromise = null;
+			throw error;
+
+		} );
+		return singleThreadEnginePromise;
 
 	}
 
-	return singleThreadEnginePromise;
+	return ensureSingleThreadResources().then( () => singleThreadEnginePromise );
 
 }
 
@@ -120,6 +150,18 @@ function errorResponse( error ) {
 self.onmessage = async ( event ) => {
 
 	const incomingMessage = event.data;
+	if ( incomingMessage?.type === 'engine-resources-loaded' || incomingMessage?.type === 'engine-resources-error' ) {
+
+		const pending = pendingResourceRequests.get( incomingMessage.requestId );
+		if ( ! pending ) return;
+		pendingResourceRequests.delete( incomingMessage.requestId );
+		if ( incomingMessage.type === 'engine-resources-error' ) pending.reject( new Error( incomingMessage.message || t( 'error.engineStopped' ) ) );
+		else pending.resolve( incomingMessage.resources || { single: {} } );
+		return;
+
+	}
+
+	activeEngineRequest = { type: incomingMessage?.type, inputName: incomingMessage?.inputName };
 	activeEngineResources = incomingMessage?.engineResources || { single: {}, threaded: {}, threadedGlue: {} };
 	setLocale( incomingMessage?.locale );
 

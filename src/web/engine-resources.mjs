@@ -69,7 +69,7 @@ export function createEngineResourceLoader( {
 	return async ( message, threaded ) => {
 
 		const names = engineNamesForRequest( message );
-		const singleEntries = await Promise.all( names.map( async ( name ) => [ name, await loadModule( name, false ) ] ) );
+		const singleEntries = threaded ? [] : await Promise.all( names.map( async ( name ) => [ name, await loadModule( name, false ) ] ) );
 		const threadedEntries = threaded ? await Promise.all( names.map( async ( name ) => [ name, await loadModule( name, true ) ] ) ) : [];
 		const glueEntries = threaded ? await Promise.all( names.map( async ( name ) => [ name, await loadGlue( name ) ] ) ) : [];
 

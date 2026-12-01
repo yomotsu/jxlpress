@@ -17,9 +17,10 @@ function workerErrorMessage( error ) {
 
 export class WorkerPool {
 
-	constructor( createWorker, size ) {
+	constructor( createWorker, size, handleRequest = null ) {
 
 		this.createWorker = createWorker;
+		this.handleRequest = handleRequest;
 		this.slots = Array.from( { length: Math.max( 1, Math.floor( Number( size ) || 1 ) ) }, () => ( { worker: null, job: null, listeners: null } ) );
 		this.queue = [];
 		this.jobs = new Map();
@@ -83,6 +84,21 @@ export class WorkerPool {
 
 				if ( slot.worker !== worker || ! slot.job ) return;
 				const response = event.data;
+				if ( response && response.type === 'engine-resources-needed' && this.handleRequest ) {
+
+					Promise.resolve().then( () => this.handleRequest( response ) ).then( ( resources ) => {
+
+						if ( slot.worker === worker ) worker.postMessage( { type: 'engine-resources-loaded', requestId: response.requestId, resources } );
+
+					}, ( error ) => {
+
+						if ( slot.worker === worker ) worker.postMessage( { type: 'engine-resources-error', requestId: response.requestId, message: error && error.message ? error.message : String( error ) } );
+
+					} ).catch( () => {} );
+					return;
+
+				}
+
 				if ( response && response.closeWorker === true ) {
 
 					const { closeWorker, ...jobResponse } = response;

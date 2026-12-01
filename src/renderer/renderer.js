@@ -1544,6 +1544,7 @@ async function convertItems() {
 	const conflict = settings.conflict;
 	const concurrency = Math.max( 1, Math.min( 64, settings.concurrency ) );
 	convertRunning = true;
+	renderUpdateStatus();
 	cancelRequested = false;
 	activeIds = new Set();
 	elements.convert.hidden = true;
@@ -1622,6 +1623,7 @@ async function convertItems() {
 
 		convertRunning = false;
 		activeIds.clear();
+		renderUpdateStatus();
 		elements.cancel.hidden = true;
 		elements.convert.hidden = false;
 		refreshEmptyState();
@@ -1828,11 +1830,16 @@ function renderUpdateStatus() {
 	// Shown only when a newer release exists; otherwise the corner keeps the plain version label.
 	elements.appVersion.hidden = Boolean( availableUpdate );
 	elements.updateLink.hidden = ! availableUpdate;
+	elements.updateLink.disabled = convertRunning;
 
 	if ( availableUpdate ) {
 
 		elements.updateLink.textContent = t( 'update.available' );
-		if ( availableUpdate.version || availableUpdate.url ) {
+		if ( convertRunning ) {
+
+			elements.updateLink.title = t( 'update.conversionRunning' );
+
+		} else if ( availableUpdate.version || availableUpdate.url ) {
 
 			elements.updateLink.title = t( 'update.title', { version: availableUpdate.version, url: availableUpdate.url } );
 
@@ -1841,6 +1848,13 @@ function renderUpdateStatus() {
 	}
 
 }
+
+window.addEventListener( 'jxlpress:update-available', () => {
+
+	availableUpdate = availableUpdate || { status: 'available', version: '', url: '' };
+	renderUpdateStatus();
+
+} );
 
 // Used at startup and from the menu. Silent unless a newer release is found.
 async function checkForUpdate() {
