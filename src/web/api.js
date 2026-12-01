@@ -568,3 +568,8 @@ const api = {
 
 window.api = api;
 window.api.locale = getLocale();
+window.addEventListener( 'jxlpress:initialized', () => {
+
+	if ( serviceWorker && serviceWorker.controller ) serviceWorker.controller.postMessage( 'precache' );
+
+}, { once: true } );

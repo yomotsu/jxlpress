@@ -29,7 +29,7 @@ test( 'keeps the ZIP button visible for the web feature and disables it when una
 	const updateFunction = renderer.match( /function updateSaveZipButton\(\) \{([\s\S]*?)\n\}/ );
 	assert.ok( updateFunction );
 	assert.match( updateFunction[ 1 ], /elements\.saveZip\.hidden = ! features\.zip;/ );
-	assert.match( updateFunction[ 1 ], /elements\.saveZip\.disabled = settings\.outputMode !== 'download' \|\| ! hasOutputs;/ );
+	assert.match( updateFunction[ 1 ], /elements\.saveZip\.disabled = ! elements\.previewModal\.hidden \|\| settings\.outputMode !== 'download' \|\| ! hasOutputs;/ );
 
 } );
 

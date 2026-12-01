@@ -32,6 +32,15 @@ export function cacheVersion( entries ) {
 
 }
 
+export function serviceWorkerInstallPlan( hasActiveWorker ) {
+
+	return {
+		cacheBeforeActivation: Boolean( hasActiveWorker ),
+		skipWaiting: ! hasActiveWorker,
+	};
+
+}
+
 export function renderServiceWorker( template, { files, version } ) {
 
 	if ( ! template.includes( 'self.__PRECACHE__' ) ) {
@@ -45,9 +54,15 @@ export function renderServiceWorker( template, { files, version } ) {
 		throw new Error( 'Service worker template is missing self.__VERSION__.' );
 
 	}
+	if ( ! template.includes( 'self.__INSTALL_PLAN__' ) ) {
+
+		throw new Error( 'Service worker template is missing self.__INSTALL_PLAN__.' );
+
+	}
 
 	return template
 		.replaceAll( 'self.__PRECACHE__', JSON.stringify( files ) )
-		.replaceAll( 'self.__VERSION__', JSON.stringify( version ) );
+		.replaceAll( 'self.__VERSION__', JSON.stringify( version ) )
+		.replaceAll( 'self.__INSTALL_PLAN__', `(${ serviceWorkerInstallPlan.toString() })` );
 
 }

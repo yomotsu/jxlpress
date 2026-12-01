@@ -83,6 +83,7 @@ const elements = {
 	resetOptions: document.querySelector( '#reset-options' ),
 	appVersion: document.querySelector( '#app-version' ),
 	updateLink: document.querySelector( '#update-link' ),
+	previewOverlay: document.querySelector( '#preview-overlay' ),
 	previewModal: document.querySelector( '#preview-modal' ),
 	previewTitle: document.querySelector( '#preview-title' ),
 	previewMeta: document.querySelector( '#preview-meta' ),
@@ -435,7 +436,7 @@ function updateSelectionUI() {
 	elements.selectAll.indeterminate = checkedCount > 0 && checkedCount < items.length;
 	elements.selectAll.disabled = items.length === 0;
 	elements.convertLabel.textContent = checkedCount > 0 ? t( 'convert.count', { count: checkedCount } ) : t( 'convert.button' );
-	elements.convert.disabled = ! cjxlInfo || checkedCount === 0 || convertRunning;
+	elements.convert.disabled = ! elements.previewModal.hidden || ! cjxlInfo || checkedCount === 0 || convertRunning;
 
 }
 
@@ -523,7 +524,19 @@ function updateSaveZipButton() {
 
 	const hasOutputs = [ ...rows.values() ].some( ( item ) => item.status === 'done' && item.output );
 	elements.saveZip.hidden = ! features.zip;
-	elements.saveZip.disabled = settings.outputMode !== 'download' || ! hasOutputs;
+	elements.saveZip.disabled = ! elements.previewModal.hidden || settings.outputMode !== 'download' || ! hasOutputs;
+
+}
+
+function updatePreviewActionStates() {
+
+	const previewOpen = ! elements.previewModal.hidden;
+	elements.previewOverlay.hidden = ! previewOpen;
+	elements.add.disabled = previewOpen;
+	elements.clearDone.disabled = previewOpen;
+	elements.clearAll.disabled = previewOpen;
+	updateSelectionUI();
+	updateSaveZipButton();
 
 }
 
@@ -772,6 +785,7 @@ function handleMenuCommand( command, value ) {
 		return;
 
 	}
+	if ( [ 'add', 'paste', 'select-all', 'remove-selected', 'remove-all' ].includes( command ) && ! elements.previewModal.hidden ) return;
 
 	if ( command === 'add' ) {
 
@@ -780,8 +794,6 @@ function handleMenuCommand( command, value ) {
 		return;
 
 	}
-
-	if ( [ 'paste', 'select-all', 'remove-selected', 'remove-all' ].includes( command ) && ! elements.previewModal.hidden ) return;
 
 	if ( command === 'paste' ) {
 
@@ -1248,6 +1260,7 @@ async function openPreview( item ) {
 	elements.previewMeta.textContent = '';
 	elements.previewSettings.textContent = '';
 	elements.previewModal.hidden = false;
+	updatePreviewActionStates();
 	elements.previewCompare.hidden = true;
 	setPreviewMessage( t( 'preview.loading' ), true );
 	updateComparePosition();
@@ -1266,6 +1279,7 @@ function closePreview( invalidate = true ) {
 	panPointer = null;
 	elements.previewStage.classList.remove( 'panning' );
 	elements.previewModal.hidden = true;
+	updatePreviewActionStates();
 	elements.previewOriginal.removeAttribute( 'src' );
 	elements.previewJxl.removeAttribute( 'src' );
 	for ( const url of previewUrls ) URL.revokeObjectURL( url );
@@ -1352,6 +1366,7 @@ function handlePreviewResize() {
 function setupPreviewEvents() {
 
 	elements.previewClose.addEventListener( 'click', () => closePreview() );
+	elements.previewOverlay.addEventListener( 'click', () => closePreview() );
 	elements.previewZoomOut.addEventListener( 'click', () => stepPreviewZoom( - 1 ) );
 	elements.previewZoomIn.addEventListener( 'click', () => stepPreviewZoom( 1 ) );
 	elements.previewFit.addEventListener( 'click', setPreviewFit );
@@ -1849,10 +1864,15 @@ async function checkForUpdate() {
 
 window.api.onMenuCommand( handleMenuCommand );
 
-initialize().catch( ( error ) => {
+initialize().then( () => {
+
+	window.dispatchEvent( new Event( 'jxlpress:initialized' ) );
+
+} ).catch( ( error ) => {
 
 	elements.engineError.hidden = true;
 	elements.summary.textContent = t( 'error.initialize', { error: error.message } );
 	elements.convert.disabled = true;
+	window.dispatchEvent( new Event( 'jxlpress:initialized' ) );
 
 } );
