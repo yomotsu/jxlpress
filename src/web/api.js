@@ -12,6 +12,7 @@ import { createEngineResourceLoader, loadEngineResourcesWithFallback } from './e
 import { createZip } from './zip.mjs';
 import { discard, download, storeResult, zipEntries } from './output-store.mjs';
 import { ensureIsolation } from './isolation.mjs';
+import { activateWaitingWorker, checkForWaitingWorker } from './updates.mjs';
 
 let isolationStorage = null;
 
@@ -77,7 +78,7 @@ const features = {
 	outputModes: [ 'download' ],
 	conflictOption: false,
 	threadsOption: false,
-	updateCheck: false,
+	updateCheck: ! isDevelopment && Boolean( serviceWorker ),
 	zip: true,
 	revealTitle: t( 'row.download' ),
 	revealIcon: '↓',
@@ -296,10 +297,38 @@ const api = {
 	},
 	async checkUpdate() {
 
-		return { status: 'none' };
+		if ( ! serviceWorker || ! serviceWorker.controller ) return { status: 'latest' };
+
+		try {
+
+			const registration = await serviceWorker.getRegistration();
+			if ( await checkForWaitingWorker( registration ) ) return { status: 'available', version: '', url: '' };
+
+		} catch {
+
+			// Offline or unavailable: say nothing.
+
+		}
+
+		return { status: 'latest' };
 
 	},
-	async openRelease() {},
+	async openRelease() {
+
+		if ( ! serviceWorker ) return false;
+
+		try {
+
+			const registration = await serviceWorker.getRegistration();
+			return activateWaitingWorker( registration, { serviceWorker, reload: () => location.reload() } );
+
+		} catch {
+
+			return false;
+
+		}
+
+	},
 	async add() {
 
 		return new Promise( ( resolve ) => {

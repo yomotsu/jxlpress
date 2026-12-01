@@ -1817,7 +1817,11 @@ function renderUpdateStatus() {
 	if ( availableUpdate ) {
 
 		elements.updateLink.textContent = t( 'update.available' );
-		elements.updateLink.title = t( 'update.title', { version: availableUpdate.version, url: availableUpdate.url } );
+		if ( availableUpdate.version || availableUpdate.url ) {
+
+			elements.updateLink.title = t( 'update.title', { version: availableUpdate.version, url: availableUpdate.url } );
+
+		} else elements.updateLink.removeAttribute( 'title' );
 
 	}
 
