@@ -85,7 +85,7 @@ function webBuildPlugin() {
 				transformedHtml = replaceRequired(
 					transformedHtml,
 					'<title>JXLPress</title>',
-					'<title>JXLPress Web</title>',
+					'<title>JXLPress Web</title>\n\t<link rel="icon" href="favicon.svg" type="image/svg+xml">\n\t<link rel="apple-touch-icon" href="apple-touch-icon.png">',
 					'the page title'
 				);
 
@@ -114,6 +114,8 @@ function webBuildPlugin() {
 export default defineConfig( {
 	root: rendererRoot,
 	base: './',
+	// Browser-only static files (favicons). The Electron app does not use them.
+	publicDir: resolve( repoRoot, 'src/web/public' ),
 	plugins: [ nodeModuleShimPlugin(), webBuildPlugin() ],
 	define: {
 		__APP_VERSION__: JSON.stringify( packageJson.version ),
