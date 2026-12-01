@@ -6,11 +6,12 @@ import { createLimiter } from './limit.mjs';
 import { WorkerPool } from './worker-pool.mjs';
 import { createConvert } from './convert.mjs';
 import { createZip } from './zip.mjs';
-import { chooseDirectory, discard, download, ensureDirectoryPermission, restoreDirectory, storeResult, writeToDirectory, zipEntries } from './output-store.mjs';
+import { discard, download, storeResult, zipEntries } from './output-store.mjs';
 
 const TEXT_ENTRY_SELECTOR = 'textarea, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button])';
 const features = {
-	outputModes: [ 'download', ...( 'showDirectoryPicker' in window ? [ 'folder' ] : [] ) ],
+	outputModes: [ 'download' ],
+	conflictOption: false,
 	threadsOption: false,
 	updateCheck: false,
 	zip: true,
@@ -21,7 +22,7 @@ const features = {
 	dropEntries: true,
 };
 const acceptedExtensions = [ ...NATIVE_EXTENSIONS, ...DECODED_EXTENSIONS, ...HEIF_EXTENSIONS ];
-const convertStore = { ensureDirectoryPermission, storeResult, writeToDirectory };
+const convertStore = { storeResult };
 let convertPool = null;
 let previewPool = null;
 let thumbnailPool = null;
@@ -88,12 +89,13 @@ function downloadBlob( blob, name ) {
 
 }
 
-function zipFileName() {
+// Also used as the folder inside the ZIP, so extracting it does not scatter files.
+function zipBaseName() {
 
 	const date = new Date();
 	const pad = ( value ) => String( value ).padStart( 2, '0' );
 	const timestamp = `${ date.getFullYear() }${ pad( date.getMonth() + 1 ) }${ pad( date.getDate() ) }-${ pad( date.getHours() ) }${ pad( date.getMinutes() ) }${ pad( date.getSeconds() ) }`;
-	return `jxlpress-${ timestamp }.zip`;
+	return `jxlpress-${ timestamp }`;
 
 }
 
@@ -130,7 +132,6 @@ const api = {
 	features,
 	async appInfo() {
 
-		await restoreDirectory().catch( () => null );
 		return { name: 'JXLPress Web', version: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '' };
 
 	},
@@ -285,11 +286,9 @@ const api = {
 		} );
 
 	},
-	async open( kind ) {
+	async open() {
 
-		if ( kind !== 'output' ) return [];
-		const name = await chooseDirectory();
-		return name ? [ name ] : [];
+		return [];
 
 	},
 	async convert( job ) {
@@ -350,7 +349,9 @@ const api = {
 
 		const entries = zipEntries( ids );
 		if ( entries.length === 0 ) return;
-		downloadBlob( createZip( entries ), zipFileName() );
+		const baseName = zipBaseName();
+		const folderEntries = entries.map( ( entry ) => ( { ...entry, name: `${ baseName }/${ entry.name }` } ) );
+		downloadBlob( createZip( folderEntries ), `${ baseName }.zip` );
 
 	},
 	async cpus() {

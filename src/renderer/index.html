@@ -44,7 +44,6 @@
 				<div class="progress"><div id="progress-bar" class="progress-bar"></div></div>
 				<button id="cancel" type="button" class="ghost" hidden>中止</button>
 				<button id="convert" type="button" class="primary">変換</button>
-				<button id="save-zip" type="button" class="ghost" hidden>すべて ZIP で保存</button>
 			</div>
 
 			<section id="preview-modal" class="preview-modal" aria-label="プレビュー" hidden>
@@ -204,18 +203,19 @@
 			<section>
 				<h2>出力</h2>
 
-				<div class="segmented" role="radiogroup">
+				<div id="output-mode-selector" class="segmented" role="radiogroup">
 					<label data-output-mode="download"><input type="radio" name="output-mode" value="download" data-setting="outputMode"> ダウンロード</label>
 					<label data-output-mode="same"><input type="radio" name="output-mode" value="same" data-setting="outputMode"> 元と同じ場所</label>
 					<label data-output-mode="folder"><input type="radio" name="output-mode" value="folder" data-setting="outputMode"> 指定フォルダ</label>
 				</div>
+				<button id="save-zip" type="button" class="ghost wide" hidden>すべて ZIP で保存</button>
 
 				<div class="path-row" id="output-dir-row">
 					<span id="output-dir" class="path">未選択</span>
 					<button id="choose-output" type="button" class="small">選択</button>
 				</div>
 
-				<label class="block">同名ファイルがある場合
+				<label class="block" id="conflict-option">同名ファイルがある場合
 					<select data-setting="conflict">
 						<option value="rename">別名で保存（-1, -2…）</option>
 						<option value="overwrite">上書き</option>

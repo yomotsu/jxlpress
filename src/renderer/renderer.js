@@ -37,6 +37,7 @@ const elements = {
 	clearDone: document.querySelector( '#clear-done' ),
 	clearAll: document.querySelector( '#clear-all' ),
 	saveZip: document.querySelector( '#save-zip' ),
+	outputModeSelector: document.querySelector( '#output-mode-selector' ),
 	convert: document.querySelector( '#convert' ),
 	cancel: document.querySelector( '#cancel' ),
 	progressBar: document.querySelector( '#progress-bar' ),
@@ -48,6 +49,7 @@ const elements = {
 	outputModeRow: document.querySelector( '#output-dir-row' ),
 	outputDir: document.querySelector( '#output-dir' ),
 	chooseOutput: document.querySelector( '#choose-output' ),
+	conflictOption: document.querySelector( '#conflict-option' ),
 	threadsOption: document.querySelector( '#threads-option' ),
 	webNotice: document.querySelector( '#web-notice' ),
 	resetOptions: document.querySelector( '#reset-options' ),
@@ -317,11 +319,12 @@ function renderSettings( skipControl = null ) {
 
 	}
 	for ( const label of outputModeLabels ) label.hidden = ! features.outputModes.includes( label.dataset.outputMode );
+	elements.outputModeSelector.hidden = features.outputModes.length === 1;
 
 	// .path uses direction: rtl to ellipsize the start; LRM marks keep the slashes in place.
 	elements.outputDir.textContent = settings.outputDir ? `\u200E${ settings.outputDir }\u200E` : '未選択';
 	elements.outputDir.title = settings.outputDir || '';
-	elements.outputModeRow.hidden = settings.outputMode !== 'folder';
+	elements.outputModeRow.hidden = features.outputModes.length === 1 || settings.outputMode !== 'folder';
 
 }
 
@@ -1655,6 +1658,9 @@ function setupEvents() {
 async function initialize() {
 
 	for ( const label of outputModeLabels ) label.hidden = ! features.outputModes.includes( label.dataset.outputMode );
+	elements.outputModeSelector.hidden = features.outputModes.length === 1;
+	elements.outputModeRow.hidden = features.outputModes.length === 1;
+	elements.conflictOption.hidden = ! features.conflictOption;
 	elements.saveZip.hidden = ! features.zip;
 	elements.saveZip.disabled = true;
 	elements.threadsOption.hidden = ! features.threadsOption;

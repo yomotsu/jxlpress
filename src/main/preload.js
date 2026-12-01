@@ -5,6 +5,7 @@ const { contextBridge, ipcRenderer, webUtils } = require( 'electron' );
 contextBridge.exposeInMainWorld( 'api', {
 	features: {
 		outputModes: [ 'folder', 'same' ],
+		conflictOption: true,
 		threadsOption: true,
 		updateCheck: true,
 		zip: false,

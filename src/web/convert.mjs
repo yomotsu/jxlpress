@@ -2,8 +2,6 @@
 
 import { getFile } from './file-registry.mjs';
 
-const DIRECTORY_PERMISSION_MESSAGE = '出力先フォルダを選択してください。';
-
 function result( status, inputSize, values = {} ) {
 
 	return {
@@ -23,34 +21,10 @@ function result( status, inputSize, values = {} ) {
 
 export function createConvert( { pool, store } ) {
 
-	let permissionPromise = null;
-	const ensureDirectoryPermission = () => {
-
-		if ( permissionPromise ) return permissionPromise;
-		let check;
-		try {
-
-			check = Promise.resolve( store.ensureDirectoryPermission() );
-
-		} catch {
-
-			check = Promise.resolve( false );
-
-		}
-		permissionPromise = check.catch( () => false ).finally( () => permissionPromise = null );
-		return permissionPromise;
-
-	};
-
 	return async ( job ) => {
 
 		const file = getFile( job.input );
 		const inputSize = file.size;
-		if ( job.outputMode === 'folder' && ! await ensureDirectoryPermission() ) {
-
-			return result( 'error', inputSize, { message: DIRECTORY_PERMISSION_MESSAGE } );
-
-		}
 
 		try {
 
@@ -70,21 +44,6 @@ export function createConvert( { pool, store } ) {
 					log: response.log || '',
 					command: response.command || '',
 					elapsed: response.elapsed ?? null,
-				} );
-
-			}
-
-			if ( job.outputMode === 'folder' ) {
-
-				const saved = await store.writeToDirectory( file.name, response.bytes, job.conflict );
-				if ( saved.status === 'skipped' ) return result( 'skipped', inputSize, { message: 'Output already exists' } );
-				return result( 'done', inputSize, {
-					output: saved.output,
-					outputSize: response.bytes.length,
-					elapsed: response.elapsed ?? null,
-					log: response.log || '',
-					command: response.command || '',
-					revealable: false,
 				} );
 
 			}

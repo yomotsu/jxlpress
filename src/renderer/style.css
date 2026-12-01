@@ -67,7 +67,7 @@ button {
 	cursor: pointer;
 }
 
-button:hover {
+button:hover:not( :disabled ) {
 	border-color: var( --muted );
 }
 
@@ -117,7 +117,7 @@ button.icon {
 	color: var( --muted );
 }
 
-button.icon:hover {
+button.icon:hover:not( :disabled ) {
 	color: var( --text );
 }
 
@@ -487,6 +487,10 @@ input[type=checkbox], input[type=radio] {
 	margin: 10px 0 0;
 }
 
+.block[hidden] {
+	display: none;
+}
+
 .grid {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
@@ -516,6 +520,10 @@ input[type=checkbox], input[type=radio] {
 	border-radius: 6px;
 	overflow: hidden;
 	margin-bottom: 6px;
+}
+
+.segmented[hidden] {
+	display: none;
 }
 
 .segmented label {
