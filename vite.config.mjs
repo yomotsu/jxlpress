@@ -7,8 +7,10 @@ const repoRoot = dirname( fileURLToPath( import.meta.url ) );
 const rendererRoot = resolve( repoRoot, 'src/renderer' );
 const packageJson = JSON.parse( readFileSync( resolve( repoRoot, 'package.json' ), 'utf8' ) );
 const wasmDirectory = resolve( repoRoot, 'vendor/cjxl/wasm' );
+const wasmMtDirectory = resolve( repoRoot, 'vendor/cjxl/wasm-mt' );
 const webEntry = resolve( repoRoot, 'src/web/main.js' );
 const requiredWasmFiles = [ 'cjxl.mjs', 'cjxl.wasm', 'djxl.mjs', 'djxl.wasm' ];
+const requiredMtWasmFiles = [ 'cjxl.js', 'cjxl.wasm', 'djxl.js', 'djxl.wasm' ];
 const nodeModuleShimId = '\0jxlpress-node-module-shim';
 
 function replaceRequired( html, target, replacement, description ) {
@@ -60,6 +62,13 @@ function webBuildPlugin() {
 			if ( missingFiles.length > 0 ) {
 
 				this.error( `Missing WebAssembly engine files: ${ missingFiles.join( ', ' ) }. Run npm run build-cjxl-wasm first.` );
+
+			}
+
+			const missingMtFiles = requiredMtWasmFiles.filter( ( file ) => ! existsSync( resolve( wasmMtDirectory, file ) ) );
+			if ( missingMtFiles.length > 0 ) {
+
+				this.error( `Missing threaded WebAssembly engine files in vendor/cjxl/wasm-mt: ${ missingMtFiles.join( ', ' ) }. Run npm run build-cjxl-wasm first.` );
 
 			}
 
