@@ -11,7 +11,7 @@ const { DEFAULT_OPTIONS, NATIVE_EXTENSIONS, DECODED_EXTENSIONS, HEIF_EXTENSIONS 
 const { decodeHeif } = require( '../shared/heif.mjs' );
 const { prepareEncode } = require( '../shared/prepare-encode.mjs' );
 const { resolveOutputName } = require( '../shared/output-names.mjs' );
-const { resolveLocale, setLocale } = require( '../shared/i18n.mjs' );
+const { resolveLocale, setLocale, t } = require( '../shared/i18n.mjs' );
 const { parseUriList, parsePlistStrings } = require( './clipboard-paths.js' );
 const { checkForUpdate, isAllowedReleaseUrl } = require( './update-check.js' );
 
@@ -81,7 +81,7 @@ function showAboutWindow() {
 		maximizable: false,
 		fullscreenable: false,
 		show: false,
-		title: 'JXLPress について',
+		title: t( 'about.title' ),
 		backgroundColor: '#1b1c1f',
 		webPreferences: {
 			preload: path.join( __dirname, 'about-preload.js' ),
@@ -287,24 +287,24 @@ function buildApplicationMenu() {
 		label: path.basename( filePath ),
 		toolTip: filePath,
 		click: () => openRecentPath( filePath ),
-	} ) ) : [ { label: '（なし）', enabled: false } ];
-	recentItems.push( { type: 'separator' }, { label: '履歴を消去', click: () => clearRecentPaths() } );
+	} ) ) : [ { label: t( 'menu.recent.none' ), enabled: false } ];
+	recentItems.push( { type: 'separator' }, { label: t( 'menu.recent.clear' ), click: () => clearRecentPaths() } );
 
 	const fileItems = [
-		{ label: '画像を追加…', accelerator: 'CmdOrCtrl+O', click: () => sendMenuCommand( 'add' ) },
-		{ label: 'クリップボードから画像を追加', accelerator: 'CmdOrCtrl+V', click: () => sendMenuCommand( 'paste' ) },
-		{ label: '最近使った項目', submenu: recentItems },
+		{ label: t( 'menu.file.addImages' ), accelerator: 'CmdOrCtrl+O', click: () => sendMenuCommand( 'add' ) },
+		{ label: t( 'menu.file.addClipboard' ), accelerator: 'CmdOrCtrl+V', click: () => sendMenuCommand( 'paste' ) },
+		{ label: t( 'menu.file.openRecent' ), submenu: recentItems },
 		{ type: 'separator' },
-		{ label: 'すべて選択', accelerator: 'CmdOrCtrl+A', click: () => sendMenuCommand( 'select-all' ) },
+		{ label: t( 'menu.file.selectAll' ), accelerator: 'CmdOrCtrl+A', click: () => sendMenuCommand( 'select-all' ) },
 		{ type: 'separator' },
-		{ label: '選択した画像を削除', accelerator: 'CmdOrCtrl+Backspace', click: () => sendMenuCommand( 'remove-selected' ) },
-		{ label: 'すべての画像を削除', accelerator: 'Shift+CmdOrCtrl+Backspace', click: () => sendMenuCommand( 'remove-all' ) },
+		{ label: t( 'menu.file.removeSelected' ), accelerator: 'CmdOrCtrl+Backspace', click: () => sendMenuCommand( 'remove-selected' ) },
+		{ label: t( 'menu.file.removeAll' ), accelerator: 'Shift+CmdOrCtrl+Backspace', click: () => sendMenuCommand( 'remove-all' ) },
 	];
-	if ( process.platform !== 'darwin' ) fileItems.push( { type: 'separator' }, { label: '終了', role: 'quit' } );
+	if ( process.platform !== 'darwin' ) fileItems.push( { type: 'separator' }, { label: t( 'menu.file.quit' ), role: 'quit' } );
 
 	const template = [];
 	if ( process.platform === 'darwin' ) template.push( { label: 'JXLPress', submenu: [
-		{ label: 'JXLPress について', click: () => showAboutWindow() },
+		{ label: t( 'about.title' ), click: () => showAboutWindow() },
 		{ type: 'separator' },
 		{ role: 'services' },
 		{ type: 'separator' },
@@ -315,23 +315,23 @@ function buildApplicationMenu() {
 		{ role: 'quit' },
 	] } );
 	template.push(
-		{ label: 'ファイル', submenu: fileItems },
+		{ label: t( 'menu.file' ), submenu: fileItems },
 		// Kept for the settings text fields: on macOS these shortcuts only work through menu items.
 		// Paste and Select All live in the File menu, which forwards them to text fields.
 		// Plain click handlers instead of the undo / cut / copy roles: AppKit spots a menu holding the
 		// standard edit actions and appends Writing Tools and AutoFill to it.
-		{ label: '編集', submenu: [
-			{ label: '元に戻す', accelerator: 'CmdOrCtrl+Z', click: () => editFocusedWindow( 'undo' ) },
-			{ label: 'やり直す', accelerator: 'Shift+CmdOrCtrl+Z', click: () => editFocusedWindow( 'redo' ) },
+		{ label: t( 'menu.edit' ), submenu: [
+			{ label: t( 'menu.edit.undo' ), accelerator: 'CmdOrCtrl+Z', click: () => editFocusedWindow( 'undo' ) },
+			{ label: t( 'menu.edit.redo' ), accelerator: 'Shift+CmdOrCtrl+Z', click: () => editFocusedWindow( 'redo' ) },
 			{ type: 'separator' },
-			{ label: '切り取り', accelerator: 'CmdOrCtrl+X', click: () => editFocusedWindow( 'cut' ) },
-			{ label: 'コピー', accelerator: 'CmdOrCtrl+C', click: () => editFocusedWindow( 'copy' ) },
+			{ label: t( 'menu.edit.cut' ), accelerator: 'CmdOrCtrl+X', click: () => editFocusedWindow( 'cut' ) },
+			{ label: t( 'menu.edit.copy' ), accelerator: 'CmdOrCtrl+C', click: () => editFocusedWindow( 'copy' ) },
 		] },
-		{ label: 'ウィンドウ', role: 'windowMenu' },
-		{ label: 'ヘルプ', submenu: [
-			...( process.platform === 'darwin' ? [] : [ { label: 'JXLPress について', click: () => showAboutWindow() } ] ),
-			{ label: 'アップデートを確認…', click: () => sendMenuCommand( 'check-update' ) },
-			{ label: 'ライセンス', click: () => openLicenses() },
+		{ label: t( 'menu.window' ), role: 'windowMenu' },
+		{ label: t( 'menu.help' ), submenu: [
+			...( process.platform === 'darwin' ? [] : [ { label: t( 'about.title' ), click: () => showAboutWindow() } ] ),
+			{ label: t( 'menu.help.checkUpdates' ), click: () => sendMenuCommand( 'check-update' ) },
+			{ label: t( 'menu.help.licenses' ), click: () => openLicenses() },
 		] },
 	);
 	Menu.setApplicationMenu( Menu.buildFromTemplate( template ) );
@@ -342,7 +342,7 @@ function imageDialogOptions() {
 
 	return {
 		properties: [ 'openFile', 'multiSelections' ],
-		filters: [ { name: 'Images', extensions: SUPPORTED_EXTENSIONS.map( ( ext ) => ext.slice( 1 ) ) } ],
+		filters: [ { name: t( 'dialog.imagesFilter' ), extensions: SUPPORTED_EXTENSIONS.map( ( ext ) => ext.slice( 1 ) ) } ],
 	};
 
 }
@@ -368,7 +368,7 @@ function addDialog( event, position ) {
 
 		return dialog.showOpenDialog( win, {
 			properties: [ 'openFile', 'openDirectory', 'multiSelections' ],
-			filters: [ { name: 'Images', extensions: SUPPORTED_EXTENSIONS.map( ( ext ) => ext.slice( 1 ) ) } ],
+			filters: [ { name: t( 'dialog.imagesFilter' ), extensions: SUPPORTED_EXTENSIONS.map( ( ext ) => ext.slice( 1 ) ) } ],
 		} ).then( ( result ) => result.canceled ? [] : result.filePaths );
 
 	}
@@ -383,8 +383,8 @@ function addDialog( event, position ) {
 
 		};
 		const menu = Menu.buildFromTemplate( [
-			{ label: 'ファイルを選択…', click: () => select( openImageDialog( win ) ) },
-			{ label: 'フォルダを選択…', click: () => select( openFolderDialog( win ) ) },
+			{ label: t( 'menu.choose.files' ), click: () => select( openImageDialog( win ) ) },
+			{ label: t( 'menu.choose.folder' ), click: () => select( openFolderDialog( win ) ) },
 		] );
 		const options = { window: win };
 		if ( position && Number.isFinite( position.x ) && Number.isFinite( position.y ) ) {
@@ -950,7 +950,7 @@ async function convert( job ) {
 	if ( output === null ) return { status: 'skipped', inputSize, message: 'Output already exists' };
 
 	const engine = await cjxlInfo();
-	if ( ! engine ) return { status: 'error', inputSize, message: 'cjxl が見つかりません。' };
+	if ( ! engine ) return { status: 'error', inputSize, message: t( 'engine.cjxlUnavailable' ) };
 
 	reservedOutputs.add( output );
 	let result;
@@ -989,7 +989,7 @@ async function preview( job ) {
 	if ( previous ) previous.kill();
 
 	const engine = await cjxlInfo();
-	if ( ! engine || ! engine.djxlPath ) return { status: 'error', message: 'djxl が見つからないためプレビューできません。' };
+	if ( ! engine || ! engine.djxlPath ) return { status: 'error', message: t( 'preview.djxlUnavailable' ) };
 
 	const inputSize = ( await fsp.stat( job.input ) ).size;
 	const tempDir = await fsp.mkdtemp( path.join( os.tmpdir(), 'jxl-preview-' ) );
