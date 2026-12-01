@@ -143,13 +143,10 @@ input[type=checkbox], input[type=radio] {
 	accent-color: var( --accent );
 }
 
-/* Narrower windows scroll horizontally instead of squeezing the layout.
-   100% rather than 100vh, so a horizontal scrollbar does not add a vertical one. */
 .app {
 	display: grid;
 	grid-template-columns: 1fr 340px;
-	min-width: 1024px;
-	height: 100%;
+	height: 100vh;
 }
 
 /* Files */
