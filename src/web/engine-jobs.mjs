@@ -79,6 +79,7 @@ function encodeRequest( message, engine ) {
 		outputName: 'output.jxl',
 	} ).then( async ( prepared ) => {
 
+		const started = Date.now();
 		const args = singleThreadArgs( prepared.args );
 		const command = `cjxl ${ args.join( ' ' ) }`;
 		let result;
@@ -93,7 +94,7 @@ function encodeRequest( message, engine ) {
 
 		}
 
-		return { args, command, result };
+		return { args, command, result, started };
 
 	} );
 
@@ -101,8 +102,7 @@ function encodeRequest( message, engine ) {
 
 async function convert( message, engine ) {
 
-	const started = Date.now();
-	const { command, result } = await encodeRequest( message, engine );
+	const { command, result, started } = await encodeRequest( message, engine );
 	const elapsed = Date.now() - started;
 	if ( result.code !== 0 ) return { status: 'error', message: outputMessage( result.output ), log: result.output, command };
 
@@ -114,9 +114,8 @@ async function convert( message, engine ) {
 
 async function preview( message, engine ) {
 
-	const started = Date.now();
 	const encoded = await encodeRequest( message, engine );
-	const elapsed = Date.now() - started;
+	const elapsed = Date.now() - encoded.started;
 	if ( encoded.result.code !== 0 ) return { status: 'error', message: outputMessage( encoded.result.output ), log: encoded.result.output, command: encoded.command };
 
 	const jxlBytes = encoded.result.files.get( 'output.jxl' );

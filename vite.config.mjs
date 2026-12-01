@@ -68,7 +68,8 @@ function webBuildPlugin() {
 			order: 'pre',
 			handler( html ) {
 
-				const webEntryUrl = isServe ? `/@fs${ webEntry }` : '../web/main.js';
+				const webEntryPath = webEntry.replace( /\\/g, '/' ).replace( /^\/+/, '' );
+				const webEntryUrl = isServe ? `/@fs/${ webEntryPath }` : '../web/main.js';
 				let transformedHtml = replaceRequired(
 					html,
 					'<script type="module" src="renderer.js"></script>',

@@ -88,6 +88,8 @@ npm run web:preview
 
 GitHub Pages を使うには、リポジトリ設定の Pages で Source を「GitHub Actions」にします。デプロイはタグの push または Actions からの手動実行で行われます。
 
+タグ push でデプロイするには、Settings → Environments → github-pages → Deployment branches and tags で `v*` のタグルールを追加してください。Actions から手動実行するときは `main` ブランチを選択してください。
+
 ### 同梱する libjxl の用意
 
 最新リリースの libjxl を次の場所に置きます（git 管理外）。

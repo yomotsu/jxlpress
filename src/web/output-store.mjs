@@ -7,6 +7,7 @@ let nextOutputId = 1;
 let directoryHandle = null;
 let databasePromise = null;
 let permissionPromise = null;
+const DIRECTORY_CHECK_REQUIRED = Symbol( 'directory-check-required' );
 
 function openDatabase() {
 
@@ -56,13 +57,6 @@ async function readHandle() {
 
 }
 
-function outputCandidate( inputName, index ) {
-
-	const base = jxlBaseName( inputName );
-	return index === 0 ? `${ base }.jxl` : `${ base }-${ index }.jxl`;
-
-}
-
 function triggerDownload( blob, name ) {
 
 	const url = URL.createObjectURL( blob );
@@ -91,69 +85,87 @@ export function createDirectoryOutput( { getHandle } ) {
 
 	}
 
+	async function reserveOutputName( handle, inputName, conflict ) {
+
+		const knownNames = new Map();
+		const baseName = resolveOutputName( inputName, { exists: () => false, reserved: new Set(), conflict: 'rename' } );
+
+		while ( true ) {
+
+			let name;
+			try {
+
+				name = resolveOutputName( inputName, {
+					exists( candidate ) {
+
+						if ( ! knownNames.has( candidate ) ) {
+
+							const error = new Error( 'Directory existence check required.' );
+							error.code = DIRECTORY_CHECK_REQUIRED;
+							error.outputName = candidate;
+							throw error;
+
+						}
+						return knownNames.get( candidate );
+
+					},
+					reserved: reservedNames,
+					conflict,
+				} );
+
+			} catch ( error ) {
+
+				if ( ! error || error.code !== DIRECTORY_CHECK_REQUIRED ) throw error;
+				const candidate = error.outputName;
+				if ( reservedNames.has( candidate ) ) continue;
+				reservedNames.add( candidate );
+				try {
+
+					knownNames.set( candidate, await existsInDirectory( handle, candidate ) );
+
+				} catch ( checkError ) {
+
+					reservedNames.delete( candidate );
+					throw checkError;
+
+				}
+				reservedNames.delete( candidate );
+				continue;
+
+			}
+
+			if ( name === null ) return null;
+			if ( conflict === 'overwrite' && name === baseName && ! knownNames.has( name ) ) {
+
+				reservedNames.add( name );
+				try {
+
+					knownNames.set( name, await existsInDirectory( handle, name ) );
+
+				} catch ( error ) {
+
+					reservedNames.delete( name );
+					throw error;
+
+				}
+				reservedNames.delete( name );
+				continue;
+
+			}
+			if ( reservedNames.has( name ) ) continue;
+			reservedNames.add( name );
+			return name;
+
+		}
+
+	}
+
 	async function writeToDirectory( inputName, bytes, conflict ) {
 
 		const handle = await getHandle();
 		if ( ! handle ) throw new Error( '出力先フォルダを選択してください。' );
-		const base = outputCandidate( inputName, 0 );
-		let name = null;
-
-		if ( conflict === 'skip' && ! reservedNames.has( base ) ) {
-			reservedNames.add( base );
-			try {
-
-				if ( await existsInDirectory( handle, base ) ) {
-					reservedNames.delete( base );
-					return { status: 'skipped' };
-				}
-				name = base;
-
-			} catch ( error ) {
-
-				reservedNames.delete( base );
-				throw error;
-
-			}
-		} else if ( conflict === 'overwrite' && ! reservedNames.has( base ) ) {
-			reservedNames.add( base );
-			try {
-
-				await existsInDirectory( handle, base );
-
-			} catch ( error ) {
-
-				reservedNames.delete( base );
-				throw error;
-
-			}
-			name = base;
-		} else {
-
-			for ( let index = 0; ; index ++ ) {
-
-				const candidate = outputCandidate( inputName, index );
-				if ( reservedNames.has( candidate ) ) continue;
-				reservedNames.add( candidate );
-				let exists;
-				try {
-
-					exists = await existsInDirectory( handle, candidate );
-
-				} catch ( error ) {
-
-					reservedNames.delete( candidate );
-					throw error;
-
-				}
-				if ( ! exists ) {
-					name = candidate;
-					break;
-				}
-				reservedNames.delete( candidate );
-
-			}
-
-		}
+		const name = await reserveOutputName( handle, inputName, conflict );
+		if ( name === null ) return { status: 'skipped' };
 
 		try {
 

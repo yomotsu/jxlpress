@@ -48,6 +48,58 @@ test( 'filesFromDrop reads directory entries recursively until empty', async () 
 
 } );
 
+test( 'filesFromDrop skips dot-prefixed directories', async () => {
+
+	const visibleFile = new File( [ 'visible' ], 'visible.png' );
+	const hiddenFile = new File( [ 'hidden' ], 'hidden.png' );
+	const directory = makeDirectory( 'album', [
+		makeDirectory( '.thumbnails', [ makeFile( hiddenFile ) ] ),
+		makeFile( visibleFile ),
+	] );
+	const registered = await filesFromDrop( [], [ directory ] );
+
+	assert.strictEqual( registered.length, 1 );
+	assert.strictEqual( registered[ 0 ].displayDir, 'album' );
+	assert.strictEqual( getFile( registered[ 0 ].path ), visibleFile );
+
+} );
+
+test( 'filesFromDrop skips failed entries and continues with the rest', async () => {
+
+	const accepted = new File( [ 'accepted' ], 'accepted.png' );
+	const failedFile = {
+		isFile: true,
+		isDirectory: false,
+		name: 'unreadable.png',
+		file( success, failure ) {
+
+			failure( new Error( 'read failed' ) );
+
+		},
+	};
+	const failedDirectory = {
+		isFile: false,
+		isDirectory: true,
+		name: 'unreadable',
+		createReader() {
+
+			return {
+				readEntries( success, failure ) {
+
+					failure( new Error( 'directory read failed' ) );
+
+				},
+			};
+
+		},
+	};
+	const registered = await filesFromDrop( [], [ failedFile, failedDirectory, makeFile( accepted ) ] );
+
+	assert.strictEqual( registered.length, 1 );
+	assert.strictEqual( getFile( registered[ 0 ].path ), accepted );
+
+} );
+
 function makeFile( file ) {
 
 	return {

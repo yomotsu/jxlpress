@@ -1580,7 +1580,12 @@ function setupEvents() {
 	} );
 	elements.chooseOutput.addEventListener( 'click', async () => {
 
-		const paths = await window.api.open( 'output' );
+		const paths = await window.api.open( 'output' ).catch( ( error ) => {
+
+			showTransientSummary( `出力先フォルダを選択できません: ${ error.message }` );
+			return [];
+
+		} );
 		if ( paths.length === 0 ) return;
 		settings = { ...settings, outputDir: paths[ 0 ] };
 		renderSettings();
@@ -1621,7 +1626,17 @@ function setupEvents() {
 		elements.dropZone.classList.remove( 'dragging' );
 		const files = [ ...event.dataTransfer.files ];
 		const entries = features.dropEntries ? [ ...event.dataTransfer.items ].map( ( item ) => item.webkitGetAsEntry && item.webkitGetAsEntry() ).filter( Boolean ) : null;
-		const paths = await window.api.pathsFromDrop( files, entries );
+		let paths;
+		try {
+
+			paths = await window.api.pathsFromDrop( files, entries );
+
+		} catch ( error ) {
+
+			elements.summary.textContent = `ファイルを追加できません: ${ error.message }`;
+			return;
+
+		}
 		await addPaths( paths );
 
 	} );
@@ -1638,10 +1653,11 @@ function setupEvents() {
 
 async function initialize() {
 
-	const savedValue = safeStorageRead();
-	const saved = savedValue && typeof savedValue === 'object' ? savedValue : {};
+	for ( const label of outputModeLabels ) label.hidden = ! features.outputModes.includes( label.dataset.outputMode );
 	elements.threadsOption.hidden = ! features.threadsOption;
 	elements.webNotice.hidden = ! features.webNotice;
+	const savedValue = safeStorageRead();
+	const saved = savedValue && typeof savedValue === 'object' ? savedValue : {};
 	const appInfo = await window.api.appInfo();
 	currentAppVersion = appInfo.version;
 	elements.appVersion.textContent = `${ appInfo.name } ${ currentAppVersion }`;

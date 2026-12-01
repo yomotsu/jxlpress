@@ -14,6 +14,7 @@ project_dir="$( cd "$( dirname "$0" )/.." && pwd )"
 work_dir="$project_dir/.build-cjxl-wasm"
 tag="${1:-${LIBJXL_TAG:-}}"
 giflib_version=5.2.2
+emsdk_version=7.0.1
 
 if [ "$#" -gt 1 ]; then
 	echo "Usage: $0 [libjxl tag]" >&2
@@ -61,8 +62,8 @@ if [ ! -d "$emsdk_dir" ]; then
 fi
 
 cd "$emsdk_dir"
-./emsdk install latest
-./emsdk activate latest
+./emsdk install "$emsdk_version"
+./emsdk activate "$emsdk_version"
 source ./emsdk_env.sh
 cd "$work_dir"
 

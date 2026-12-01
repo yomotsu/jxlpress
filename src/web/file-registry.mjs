@@ -55,28 +55,61 @@ function readFileEntry( entry ) {
 
 async function collectEntry( entry, relativeDir, collected ) {
 
+	if ( String( entry.name || '' ).startsWith( '.' ) ) return;
+
 	if ( entry.isFile ) {
 
-		const file = await readFileEntry( entry );
-		collected.push( { file, relativeDir } );
+		try {
+
+			const file = await readFileEntry( entry );
+			collected.push( { file, relativeDir } );
+
+		} catch {}
+
 		return;
 
 	}
 
 	if ( ! entry.isDirectory ) return;
 	const directoryPath = relativeDir ? `${ relativeDir }/${ entry.name }` : entry.name;
-	const reader = entry.createReader();
 	const children = [];
+	let reader;
+	try {
+
+		reader = entry.createReader();
+
+	} catch {
+
+		return;
+
+	}
 
 	while ( true ) {
 
-		const batch = await readEntries( reader );
+		let batch;
+		try {
+
+			batch = await readEntries( reader );
+
+		} catch {
+
+			break;
+
+		}
 		if ( batch.length === 0 ) break;
 		children.push( ...batch );
 
 	}
 
-	for ( const child of children ) await collectEntry( child, directoryPath, collected );
+	for ( const child of children ) {
+
+		try {
+
+			await collectEntry( child, directoryPath, collected );
+
+		} catch {}
+
+	}
 
 }
 
@@ -84,7 +117,15 @@ export async function filesFromDrop( files, entries ) {
 
 	if ( ! entries || entries.length === 0 ) return registerFiles( files );
 	const collected = [];
-	for ( const entry of entries ) await collectEntry( entry, '', collected );
+	for ( const entry of entries ) {
+
+		try {
+
+			await collectEntry( entry, '', collected );
+
+		} catch {}
+
+	}
 	return registerFiles( collected.map( ( item ) => item.file ), collected.map( ( item ) => item.relativeDir ) );
 
 }
