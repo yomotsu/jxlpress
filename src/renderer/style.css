@@ -397,11 +397,18 @@ input[type=checkbox], input[type=radio] {
 
 /* Settings */
 
+/* A column, so the version row and the web notice can sit at the bottom. */
 .settings {
+	display: flex;
+	flex-direction: column;
 	background: var( --panel );
 	border-left: 1px solid var( --border );
 	overflow-y: auto;
 	padding: 6px 16px 16px;
+}
+
+.settings > * {
+	flex-shrink: 0;
 }
 
 .settings section, .settings details {
@@ -594,7 +601,8 @@ input[type=checkbox], input[type=radio] {
 	display: flex;
 	align-items: center;
 	justify-content: flex-end;
-	margin-top: 8px;
+	margin-top: auto;
+	padding-top: 8px;
 	font-size: 11px;
 }
 
