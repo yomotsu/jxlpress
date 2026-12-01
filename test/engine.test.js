@@ -73,3 +73,70 @@ test( 'preview message encodes and decodes to PNG bytes', { skip: wasmSkip }, as
 	assert.deepStrictEqual( Array.from( response.pngBytes.subarray( 0, 8 ) ), [ 137, 80, 78, 71, 13, 10, 26, 10 ] );
 
 } );
+
+test( 'instantiate memory failure returns an error response', async () => {
+
+	const originalInstantiate = WebAssembly.instantiate;
+	WebAssembly.instantiate = () => Promise.reject( new RangeError( 'Array buffer allocation failed' ) );
+	const engine = createEngine( {
+		cjxl: {
+			factory: ( { instantiateWasm } ) => new Promise( ( resolve ) => {
+
+				instantiateWasm( {}, () => resolve( {} ) );
+
+			} ),
+			loadModule: async () => ( {} ),
+		},
+	} );
+
+	try {
+
+		const response = await Promise.race( [
+			handleMessage( { type: 'convert', inputName: 'input.png', bytes: new Uint8Array( [ 1 ] ), options: {} }, engine ),
+			new Promise( ( resolve ) => setTimeout( () => resolve( { status: 'timeout' } ), 100 ) ),
+		] );
+
+		assert.strictEqual( response.status, 'error' );
+		assert.strictEqual( response.message, 'メモリが足りないため変換できませんでした。大きな画像はデスクトップ版をお使いください。' );
+
+	} finally {
+
+		WebAssembly.instantiate = originalInstantiate;
+
+	}
+
+} );
+
+test( 'failed loadModule can be retried by the next runTool', async () => {
+
+	let loadAttempts = 0;
+	const filesystem = {
+		mkdir() {},
+		chdir() {},
+		writeFile() {},
+		analyzePath() {
+
+			return { exists: false };
+
+		},
+	};
+	const engine = createEngine( {
+		cjxl: {
+			factory: async () => ( { FS: filesystem, callMain: () => 0 } ),
+			loadModule: async () => {
+
+				loadAttempts ++;
+				if ( loadAttempts === 1 ) throw new Error( 'temporary load failure' );
+				return {};
+
+			},
+		},
+	} );
+
+	await assert.rejects( engine.runTool( 'cjxl', [], new Map(), [] ), /temporary load failure/ );
+	const result = await engine.runTool( 'cjxl', [], new Map(), [] );
+
+	assert.strictEqual( result.code, 0 );
+	assert.strictEqual( loadAttempts, 2 );
+
+} );

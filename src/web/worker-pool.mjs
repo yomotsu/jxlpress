@@ -6,7 +6,7 @@ const WORKER_ERROR_MESSAGE = 'エンジンが停止しました。';
 function isMemoryError( error ) {
 
 	const message = typeof error === 'string' ? error : error && error.message;
-	return Boolean( error && error.name === 'RangeError' ) || /memory|Aborted\(OOM\)/i.test( message || '' );
+	return Boolean( error && error.name === 'RangeError' ) || /RangeError|memory|Aborted\(OOM\)/i.test( message || '' );
 
 }
 

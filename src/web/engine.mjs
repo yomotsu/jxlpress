@@ -36,27 +36,40 @@ export function createEngine( tools ) {
 
 			if ( ! modulePromises.has( name ) ) {
 
-				modulePromises.set( name, Promise.resolve().then( () => tool.loadModule() ) );
+				const modulePromise = Promise.resolve().then( () => tool.loadModule() ).catch( ( error ) => {
+
+					if ( modulePromises.get( name ) === modulePromise ) modulePromises.delete( name );
+					throw error;
+
+				} );
+				modulePromises.set( name, modulePromise );
 
 			}
 
 			const compiledModule = await modulePromises.get( name );
 			const output = [];
-			const module = await tool.factory( {
+			let rejectInstantiate;
+			const instantiateFailure = new Promise( ( resolve, reject ) => {
+
+				rejectInstantiate = reject;
+
+			} );
+			const factoryPromise = tool.factory( {
 				print: ( line ) => output.push( String( line ) ),
 				printErr: ( line ) => output.push( String( line ) ),
 				instantiateWasm( imports, receiveInstance ) {
 
-					WebAssembly.instantiate( compiledModule, imports ).then( ( instance ) => {
+					Promise.resolve().then( () => WebAssembly.instantiate( compiledModule, imports ) ).then( ( instance ) => {
 
 						receiveInstance( instance, compiledModule );
 
-					} );
+					} ).catch( rejectInstantiate );
 
 					return {};
 
 				},
 			} );
+			const module = await Promise.race( [ factoryPromise, instantiateFailure ] );
 
 			const FS = module.FS;
 			try {

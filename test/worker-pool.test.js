@@ -38,6 +38,7 @@ class FakeWorker extends EventTarget {
 
 		const event = new Event( type );
 		Object.defineProperty( event, 'message', { value: message } );
+		Object.defineProperty( event, 'error', { value: null } );
 		this.dispatchEvent( event );
 
 	}
@@ -126,5 +127,18 @@ test( 'worker crash marks job error and replaces worker', async () => {
 	const next = pool.run( 'next', { type: 'convert', id: 'next' } );
 	workers[ 1 ].respond( { status: 'done', id: 'next' } );
 	assert.deepStrictEqual( await next, { status: 'done', id: 'next' } );
+
+} );
+
+test( 'worker error message identifies memory failures', async () => {
+
+	const { pool, workers } = makePool( 1 );
+	const failed = pool.run( 'failed', { type: 'convert', id: 'failed' } );
+	workers[ 0 ].crash( 'error', 'Uncaught RangeError: Array buffer allocation failed' );
+
+	assert.deepStrictEqual( await failed, {
+		status: 'error',
+		message: 'メモリが足りないため変換できませんでした。大きな画像はデスクトップ版をお使いください。',
+	} );
 
 } );

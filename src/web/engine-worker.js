@@ -16,12 +16,69 @@ const engine = createEngine( {
 	},
 } );
 
+const MEMORY_ERROR_MESSAGE = 'メモリが足りないため変換できませんでした。大きな画像はデスクトップ版をお使いください。';
+
+function errorResponse( error ) {
+
+	const message = error && error.message ? error.message : String( error );
+	if ( ( error && error.name === 'RangeError' ) || /RangeError|memory|Aborted\(OOM\)/i.test( message ) ) {
+
+		return { status: 'error', message: MEMORY_ERROR_MESSAGE };
+
+	}
+
+	return { status: 'error', message };
+
+}
+
 self.onmessage = async ( event ) => {
 
-	const response = await handleMessage( event.data, engine );
-	const transfer = [];
-	if ( response.bytes instanceof Uint8Array ) transfer.push( response.bytes.buffer );
-	if ( response.pngBytes instanceof Uint8Array ) transfer.push( response.pngBytes.buffer );
-	self.postMessage( response, transfer );
+	try {
+
+		let response;
+		try {
+
+			response = await handleMessage( event.data, engine );
+
+		} catch ( error ) {
+
+			response = errorResponse( error );
+
+		}
+
+		const transfer = [];
+		if ( response.bytes instanceof Uint8Array ) transfer.push( response.bytes.buffer );
+		if ( response.pngBytes instanceof Uint8Array ) transfer.push( response.pngBytes.buffer );
+		try {
+
+			self.postMessage( response, transfer );
+
+		} catch ( error ) {
+
+			try {
+
+				self.postMessage( response );
+
+			} catch ( retryError ) {
+
+				self.postMessage( errorResponse( retryError || error ) );
+
+			}
+
+		}
+
+	} catch ( error ) {
+
+		try {
+
+			self.postMessage( errorResponse( error ) );
+
+		} catch ( postError ) {
+
+			// The worker cannot reply when postMessage rejects every payload.
+
+		}
+
+	}
 
 };
