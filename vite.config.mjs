@@ -1,7 +1,8 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { cacheVersion, precacheList, renderServiceWorker } from './src/web/precache.mjs';
 
 const repoRoot = dirname( fileURLToPath( import.meta.url ) );
 const rendererRoot = resolve( repoRoot, 'src/renderer' );
@@ -12,6 +13,20 @@ const webEntry = resolve( repoRoot, 'src/web/main.js' );
 const requiredWasmFiles = [ 'cjxl.mjs', 'cjxl.wasm', 'djxl.mjs', 'djxl.wasm' ];
 const requiredMtWasmFiles = [ 'cjxl.js', 'cjxl.wasm', 'djxl.js', 'djxl.wasm' ];
 const nodeModuleShimId = '\0jxlpress-node-module-shim';
+
+function listFiles( directory, relativeDirectory = '' ) {
+
+	return readdirSync( directory, { withFileTypes: true } ).flatMap( ( entry ) => {
+
+		const relativePath = relativeDirectory ? `${ relativeDirectory }/${ entry.name }` : entry.name;
+		const filePath = resolve( directory, entry.name );
+		if ( entry.isDirectory() ) return listFiles( filePath, relativePath );
+		if ( entry.isFile() ) return [ relativePath ];
+		return [];
+
+	} ).sort();
+
+}
 
 function replaceRequired( html, target, replacement, description ) {
 
@@ -128,7 +143,7 @@ function webBuildPlugin() {
 				transformedHtml = replaceRequired(
 					transformedHtml,
 					'<title>JXLPress</title>',
-					'<title>JXLPress Web</title>\n\t<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">\n\t<link rel="apple-touch-icon" href="apple-touch-icon.png">',
+					'<title>JXLPress Web</title>\n\t<link rel="manifest" href="manifest.webmanifest">\n\t<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">\n\t<link rel="apple-touch-icon" href="apple-touch-icon.png">',
 					'the page title'
 				);
 
@@ -156,6 +171,16 @@ function webBuildPlugin() {
 				copyFileSync( resolve( wasmMtDirectory, file ), resolve( outputMtDirectory, file ) );
 
 			}
+
+			const outputFiles = listFiles( outputDirectory );
+			const cacheFiles = outputFiles.filter( ( file ) => file !== 'coi-sw.js' );
+			const files = precacheList( outputFiles );
+			const version = cacheVersion( cacheFiles.map( ( file ) => ( {
+				path: file,
+				bytes: readFileSync( resolve( outputDirectory, file ) ),
+			} ) ) );
+			const template = readFileSync( resolve( repoRoot, 'src/web/service-worker.js' ), 'utf8' );
+			writeFileSync( resolve( outputDirectory, 'coi-sw.js' ), renderServiceWorker( template, { files, version } ) );
 
 		},
 	};
