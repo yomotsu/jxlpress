@@ -1,5 +1,7 @@
 'use strict';
 
+import { t } from '../shared/i18n.mjs';
+
 export function threadArgs( args, threads = 0 ) {
 
 	const result = [];
@@ -86,7 +88,31 @@ export function createEngine( tools ) {
 
 			};
 			const factoryPromise = tool.factory( factoryOptions );
-			const module = await Promise.race( [ factoryPromise, instantiateFailure, abortFailure ] );
+			const factoryTimeoutMs = tool.factoryTimeoutMs ?? ( tool.factoryOptions?.pthreadWorkerUrl ? 30_000 : 0 );
+			let factoryTimeoutId = null;
+			const factoryPromises = [ factoryPromise, instantiateFailure, abortFailure ];
+			if ( factoryTimeoutMs > 0 ) factoryPromises.push( new Promise( ( resolve, reject ) => {
+
+				factoryTimeoutId = setTimeout( () => {
+
+					const error = new Error( t( 'error.engineStopped' ) );
+					error.workerFatal = true;
+					reject( error );
+
+				}, factoryTimeoutMs );
+
+			} ) );
+
+			let module;
+			try {
+
+				module = await Promise.race( factoryPromises );
+
+			} finally {
+
+				if ( factoryTimeoutId !== null ) clearTimeout( factoryTimeoutId );
+
+			}
 
 			const FS = module.FS;
 			try {

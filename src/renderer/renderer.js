@@ -10,6 +10,7 @@ try {
 	document.documentElement.lang = getLocale();
 	// The web version accepts fewer formats, so it lists them with its own text.
 	if ( window.api.features.emptySubtitleKey ) document.querySelector( '.empty-sub' ).dataset.i18n = window.api.features.emptySubtitleKey;
+	if ( window.api.features.desktopSpeedKey ) document.querySelector( '#web-notice-speed' ).dataset.i18n = window.api.features.desktopSpeedKey;
 	applyTranslations( document );
 
 } finally {

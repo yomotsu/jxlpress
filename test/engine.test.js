@@ -197,6 +197,25 @@ test( 'factory abort rejects a pending runTool', async () => {
 
 } );
 
+test( 'factory timeout rejects a pending threaded runTool as fatal', async () => {
+
+	const engine = createEngine( {
+		cjxl: {
+			factory: () => new Promise( () => {} ),
+			factoryTimeoutMs: 10,
+		},
+	} );
+
+	await assert.rejects( engine.runTool( 'cjxl', [], new Map(), [] ), ( error ) => {
+
+		assert.strictEqual( error.message, 'The engine stopped.' );
+		assert.strictEqual( error.workerFatal, true );
+		return true;
+
+	} );
+
+} );
+
 test( 'runTool marks callMain exceptions as fatal', async () => {
 
 	const fatalError = new Error( 'Aborted(OOM)' );

@@ -69,6 +69,7 @@ function getEngine( baseUrl, threaded ) {
 		}
 
 		return threadedEnginePromise;
+
 	}
 
 	if ( ! singleThreadEnginePromise ) {

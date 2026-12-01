@@ -36,7 +36,7 @@ jobs:
           path: |
             vendor/cjxl/wasm
             vendor/cjxl/wasm-mt
-          key: cjxl-wasm-${{ env.LIBJXL_TAG }}-${{ hashFiles( 'scripts/build-cjxl-wasm.sh' ) }}
+          key: cjxl-wasm-${{ env.LIBJXL_TAG }}-${{ hashFiles( 'scripts/build-cjxl-wasm.sh', 'scripts/patch-pthread-worker-url.mjs' ) }}
 
       - name: Build cjxl / djxl WASM
         if: steps.cjxl-wasm-cache.outputs.cache-hit != 'true'

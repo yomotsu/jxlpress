@@ -60,6 +60,7 @@ const features = {
 	concurrency: threadSettings.concurrency,
 	dropEntries: true,
 	emptySubtitleKey: 'empty.subtitleWeb',
+	desktopSpeedKey: globalThis.crossOriginIsolated === true ? 'webNotice.desktopSpeedThreaded' : 'webNotice.desktopSpeed',
 };
 const acceptedExtensions = WEB_EXTENSIONS;
 const convertStore = { storeResult };

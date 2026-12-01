@@ -72,6 +72,13 @@ function webBuildPlugin() {
 
 			}
 
+			const unpatchedMtFiles = [ 'cjxl.js', 'djxl.js' ].filter( ( file ) => ! readFileSync( resolve( wasmMtDirectory, file ), 'utf8' ).includes( 'pthreadWorkerUrl' ) );
+			if ( unpatchedMtFiles.length > 0 ) {
+
+				this.error( 'Threaded WebAssembly glue is not patched. Run npm run build-cjxl-wasm again.' );
+
+			}
+
 		},
 		configureServer( server ) {
 
