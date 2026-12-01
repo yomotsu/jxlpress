@@ -181,6 +181,14 @@ function renderOptions( skipControl = null ) {
 	}
 
 	updateOptionVisibility();
+	updateResetButton();
+
+}
+
+// Reset only restores the conversion options, so only they decide whether it can be pressed.
+function updateResetButton() {
+
+	elements.resetOptions.disabled = Object.keys( defaults ).every( ( key ) => options[ key ] === defaults[ key ] );
 
 }
 
@@ -275,6 +283,7 @@ function handleOptionInput( event ) {
 	if ( key === 'distance' ) setControlValue( control, options[ key ] );
 
 	updateOptionVisibility();
+	updateResetButton();
 	saveSettings();
 	schedulePreview();
 
