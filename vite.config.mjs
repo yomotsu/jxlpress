@@ -143,7 +143,7 @@ function webBuildPlugin() {
 				transformedHtml = replaceRequired(
 					transformedHtml,
 					'<title>JXLPress</title>',
-					'<title>JXLPress Web</title>\n\t<link rel="manifest" href="manifest.webmanifest">\n\t<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">\n\t<link rel="apple-touch-icon" href="apple-touch-icon.png">',
+					'<title>JXLPress</title>\n\t<link rel="manifest" href="manifest.webmanifest">\n\t<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">\n\t<link rel="apple-touch-icon" href="apple-touch-icon.png">',
 					'the page title'
 				);
 
