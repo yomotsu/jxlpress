@@ -19,7 +19,7 @@ test( 'places the initially hidden wide ZIP button in the output section', () =>
 	const footerEnd = html.indexOf( '\n\t\t\t</div>', footerStart );
 	const footer = html.slice( footerStart, footerEnd );
 
-	assert.match( outputSection, /<div[^>]*class="segmented"[^>]*>[\s\S]*?<\/div>\s*<button id="save-zip" type="button" class="ghost wide" hidden>/ );
+	assert.match( outputSection, /<div[^>]*class="segmented"[^>]*>[\s\S]*?<\/div>\s*<button id="save-zip" type="button" class="primary wide" hidden>/ );
 	assert.doesNotMatch( footer, /id="save-zip"/ );
 
 } );
