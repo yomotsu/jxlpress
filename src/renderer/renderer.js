@@ -9,7 +9,7 @@ try {
 	setLocale( window.api.locale );
 	document.documentElement.lang = getLocale();
 	// The web version accepts fewer formats, so it lists them with its own text.
-	if ( window.api.features.emptySubtitleKey ) document.querySelector( '.empty-sub' ).dataset.i18n = window.api.features.emptySubtitleKey;
+	if ( window.api.features.emptySubtitleKey ) document.querySelector( '.EmptyState__Subtitle' ).dataset.i18n = window.api.features.emptySubtitleKey;
 	if ( window.api.features.desktopSpeedKey ) document.querySelector( '#web-notice-speed' ).dataset.i18n = window.api.features.desktopSpeedKey;
 	applyTranslations( document );
 
@@ -59,7 +59,7 @@ const elements = {
 	fileTable: document.querySelector( '#file-table' ),
 	fileRows: document.querySelector( '#file-rows' ),
 	rowTemplate: document.querySelector( '#row-template' ),
-	selectAll: document.querySelector( '.select-all' ),
+	selectAll: document.querySelector( '.FileTable__SelectAll' ),
 	clearDone: document.querySelector( '#clear-done' ),
 	clearAll: document.querySelector( '#clear-all' ),
 	saveZip: document.querySelector( '#save-zip' ),
@@ -424,7 +424,7 @@ function setItemChecked( item, checked ) {
 
 	item.checked = checked;
 	item.dom.select.checked = checked;
-	item.dom.row.classList.toggle( 'checked', checked );
+	item.dom.row.classList.toggle( '-checked', checked );
 
 }
 
@@ -544,7 +544,7 @@ function renderRow( item ) {
 
 	const { row, select, name, dir, inputSize, outputSize, ratio, status, preview, reveal, remove } = item.dom;
 	select.checked = item.checked;
-	row.classList.toggle( 'checked', item.checked );
+	row.classList.toggle( '-checked', item.checked );
 	name.textContent = fileName( item.path );
 	dir.textContent = item.displayDir ?? parentPath( item.path );
 	dir.title = item.displayDir ?? parentPath( item.path );
@@ -552,10 +552,10 @@ function renderRow( item ) {
 	outputSize.textContent = item.outputSize === null ? '—' : formatSize( item.outputSize );
 	const percent = item.outputSize !== null && ( item.inputSize ?? item.size ) > 0 ? item.outputSize / ( item.inputSize ?? item.size ) * 100 : null;
 	ratio.textContent = percent === null ? '—' : `${ percent.toFixed( 1 ) }%`;
-	ratio.classList.toggle( 'smaller', percent !== null && percent < 100 );
-	ratio.classList.toggle( 'larger', percent !== null && percent > 100 );
+	ratio.classList.toggle( '-smaller', percent !== null && percent < 100 );
+	ratio.classList.toggle( '-larger', percent !== null && percent > 100 );
 	status.textContent = t( STATUS_LABELS[ item.status ] );
-	status.className = `status ${ item.status }`;
+	status.className = `Status -${ item.status }`;
 	status.title = item.status === 'error' ? [ item.message, item.command ].filter( Boolean ).join( '\n' ) : '';
 	preview.disabled = ! cjxlInfo || ! cjxlInfo.djxlPath;
 	preview.title = preview.disabled ? t( 'preview.djxlUnavailable' ) : t( 'preview.settingsTooltip' );
@@ -619,18 +619,18 @@ function addItem( file, { fromClipboard = false } = {} ) {
 		command: '',
 		dom: {
 			row,
-			select: row.querySelector( '.select' ),
-			thumbnailPlaceholder: row.querySelector( '.thumbnail-placeholder' ),
-			thumbnailImage: row.querySelector( '.thumbnail-image' ),
-			name: row.querySelector( '.name' ),
-			dir: row.querySelector( '.dir' ),
-			inputSize: row.querySelector( '.in-size' ),
-			outputSize: row.querySelector( '.out-size' ),
-			ratio: row.querySelector( '.ratio' ),
-			status: row.querySelector( '.status' ),
-			preview: row.querySelector( '.preview' ),
-			reveal: row.querySelector( '.reveal' ),
-			remove: row.querySelector( '.remove' ),
+			select: row.querySelector( '.FileTable__RowSelect' ),
+			thumbnailPlaceholder: row.querySelector( '.FileCell__Placeholder' ),
+			thumbnailImage: row.querySelector( '.FileCell__Image' ),
+			name: row.querySelector( '.FileCell__Name' ),
+			dir: row.querySelector( '.FileCell__Dir' ),
+			inputSize: row.querySelector( '.FileTable__RowInputSize' ),
+			outputSize: row.querySelector( '.FileTable__RowOutputSize' ),
+			ratio: row.querySelector( '.FileTable__RowRatio' ),
+			status: row.querySelector( '.Status' ),
+			preview: row.querySelector( '.FileTable__RowPreview' ),
+			reveal: row.querySelector( '.FileTable__RowReveal' ),
+			remove: row.querySelector( '.FileTable__RowRemove' ),
 		},
 	};
 	const extension = extensionOf( file.path ).slice( 1 ).toUpperCase();
@@ -907,7 +907,7 @@ function setPreviewMessage( message, loading = false ) {
 
 	elements.previewLoading.hidden = ! message;
 	elements.previewLoading.textContent = message;
-	elements.previewLoading.classList.toggle( 'error', ! loading && Boolean( message ) );
+	elements.previewLoading.classList.toggle( '-error', ! loading && Boolean( message ) );
 	elements.previewCompare.hidden = loading || Boolean( message );
 	elements.previewDivider.hidden = loading || Boolean( message );
 
@@ -1256,7 +1256,7 @@ async function openPreview( item ) {
 	dividerPointer = null;
 	panPointer = null;
 	elements.previewZoomValue.textContent = '100%';
-	elements.previewStage.classList.remove( 'panning' );
+	elements.previewStage.classList.remove( '-panning' );
 	elements.previewMeta.textContent = '';
 	elements.previewSettings.textContent = '';
 	elements.previewModal.hidden = false;
@@ -1277,7 +1277,7 @@ function closePreview( invalidate = true ) {
 	previewJxlUrl = null;
 	dividerPointer = null;
 	panPointer = null;
-	elements.previewStage.classList.remove( 'panning' );
+	elements.previewStage.classList.remove( '-panning' );
 	elements.previewModal.hidden = true;
 	updatePreviewActionStates();
 	elements.previewOriginal.removeAttribute( 'src' );
@@ -1424,7 +1424,7 @@ function setupPreviewEvents() {
 	}, { passive: false } );
 	elements.previewStage.addEventListener( 'pointerdown', ( event ) => {
 
-		if ( event.button !== 0 || ! imageWidth || ! imageHeight || event.target.closest( '.preview-divider' ) ) return;
+		if ( event.button !== 0 || ! imageWidth || ! imageHeight || event.target.closest( '.Preview__Divider' ) ) return;
 		const stageWidth = elements.previewStage.clientWidth;
 		const stageHeight = elements.previewStage.clientHeight;
 		panPointer = {
@@ -1436,7 +1436,7 @@ function setupPreviewEvents() {
 			scale: currentPreviewZoom( stageWidth, stageHeight ),
 		};
 		elements.previewStage.setPointerCapture( event.pointerId );
-		elements.previewStage.classList.add( 'panning' );
+		elements.previewStage.classList.add( '-panning' );
 
 	} );
 	elements.previewStage.addEventListener( 'pointermove', ( event ) => {
@@ -1453,14 +1453,14 @@ function setupPreviewEvents() {
 
 		if ( panPointer && event.pointerId !== panPointer.id ) return;
 		panPointer = null;
-		elements.previewStage.classList.remove( 'panning' );
+		elements.previewStage.classList.remove( '-panning' );
 
 	};
 	elements.previewStage.addEventListener( 'pointerup', stopPan );
 	elements.previewStage.addEventListener( 'pointercancel', stopPan );
 	elements.previewStage.addEventListener( 'dblclick', ( event ) => {
 
-		if ( event.target.closest( '.preview-divider' ) || ! imageWidth || ! imageHeight ) return;
+		if ( event.target.closest( '.Preview__Divider' ) || ! imageWidth || ! imageHeight ) return;
 		event.preventDefault();
 		if ( fitMode ) {
 
@@ -1530,8 +1530,8 @@ async function convertItems() {
 	if ( settings.outputMode === 'folder' && ! settings.outputDir ) {
 		elements.summary.textContent = t( 'output.selectFolder' );
 		elements.chooseOutput.focus();
-		elements.chooseOutput.classList.add( 'needs-attention' );
-		setTimeout( () => elements.chooseOutput.classList.remove( 'needs-attention' ), 1200 );
+		elements.chooseOutput.classList.add( '-needsAttention' );
+		setTimeout( () => elements.chooseOutput.classList.remove( '-needsAttention' ), 1200 );
 		return;
 	}
 
@@ -1721,19 +1721,19 @@ function setupEvents() {
 	elements.dropZone.addEventListener( 'dragenter', ( event ) => {
 
 		event.preventDefault();
-		elements.dropZone.classList.add( 'dragging' );
+		elements.dropZone.classList.add( '-dragging' );
 
 	} );
 	elements.dropZone.addEventListener( 'dragover', ( event ) => event.preventDefault() );
 	elements.dropZone.addEventListener( 'dragleave', ( event ) => {
 
-		if ( ! elements.dropZone.contains( event.relatedTarget ) ) elements.dropZone.classList.remove( 'dragging' );
+		if ( ! elements.dropZone.contains( event.relatedTarget ) ) elements.dropZone.classList.remove( '-dragging' );
 
 	} );
 	elements.dropZone.addEventListener( 'drop', async ( event ) => {
 
 		event.preventDefault();
-		elements.dropZone.classList.remove( 'dragging' );
+		elements.dropZone.classList.remove( '-dragging' );
 		const files = [ ...event.dataTransfer.files ];
 		const entries = features.dropEntries ? [ ...event.dataTransfer.items ].map( ( item ) => item.webkitGetAsEntry && item.webkitGetAsEntry() ).filter( Boolean ) : null;
 		let paths;

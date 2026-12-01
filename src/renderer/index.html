@@ -7,118 +7,118 @@
 	<link rel="stylesheet" href="style.css">
 </head>
 <body>
-	<div class="app">
+	<div class="App">
 
-		<main class="files">
-			<div class="toolbar">
-				<button id="add" type="button" data-i18n="toolbar.add">Add Images</button>
-				<span class="spacer"></span>
-				<button id="clear-done" type="button" class="ghost" data-i18n="toolbar.clearDone">Remove Completed</button>
-				<button id="clear-all" type="button" class="ghost" data-i18n="toolbar.clearAll">Clear All</button>
+		<main class="Files">
+			<div class="Files__Toolbar">
+				<button class="Button" id="add" type="button" data-i18n="toolbar.add">Add Images</button>
+				<span class="Files__Spacer"></span>
+				<button class="Button -ghost" id="clear-done" type="button" data-i18n="toolbar.clearDone">Remove Completed</button>
+				<button class="Button -ghost" id="clear-all" type="button" data-i18n="toolbar.clearAll">Clear All</button>
 			</div>
 
-			<div id="drop-zone" class="drop-zone">
-				<div id="empty" class="empty">
-					<p class="empty-title" data-i18n="empty.title">Drop images or folders here</p>
-					<p class="empty-sub" data-i18n="empty.subtitle">PNG / JPEG / GIF / WebP / AVIF / HEIC / PPM and more.</p>
+			<div class="DropZone" id="drop-zone">
+				<div class="EmptyState" id="empty">
+					<p class="EmptyState__Title" data-i18n="empty.title">Drop images or folders here</p>
+					<p class="EmptyState__Subtitle" data-i18n="empty.subtitle">PNG / JPEG / GIF / WebP / AVIF / HEIC / PPM and more.</p>
 				</div>
-				<table id="file-table" class="file-table" hidden>
+				<table class="FileTable" id="file-table" hidden>
 					<thead>
 						<tr>
-							<th class="col-select"><input class="select-all" type="checkbox" aria-label="Select all files" data-i18n-aria-label="files.selectAll"></th>
-							<th class="col-name" data-i18n="files.columnFile">File</th>
-							<th class="col-num" data-i18n="files.columnInputSize">Original</th>
-							<th class="col-num" data-i18n="files.columnJxl">JXL</th>
-							<th class="col-num" data-i18n="files.columnRatio">Ratio</th>
-							<th class="col-status" data-i18n="files.columnStatus">Status</th>
-							<th class="col-actions"></th>
+							<th class="FileTable__Cell -select"><input class="FileTable__SelectAll" type="checkbox" aria-label="Select all files" data-i18n-aria-label="files.selectAll"></th>
+							<th class="FileTable__Cell -name" data-i18n="files.columnFile">File</th>
+							<th class="FileTable__Cell -num" data-i18n="files.columnInputSize">Original</th>
+							<th class="FileTable__Cell -num" data-i18n="files.columnJxl">JXL</th>
+							<th class="FileTable__Cell -num" data-i18n="files.columnRatio">Ratio</th>
+							<th class="FileTable__Cell -status" data-i18n="files.columnStatus">Status</th>
+							<th class="FileTable__Cell -actions"></th>
 						</tr>
 					</thead>
 					<tbody id="file-rows"></tbody>
 				</table>
 			</div>
 
-			<div id="cjxl-error" class="engine-error" role="alert" hidden data-i18n="engine.missing">The conversion engine (cjxl) was not found. Reinstall the app.</div>
-			<div class="footer">
-				<div class="summary" id="summary"></div>
-				<div class="progress-track"><div class="progress"><div id="progress-bar" class="progress-bar"></div></div><span id="progress-spinner" class="progress-spinner" aria-hidden="true" hidden></span></div>
-				<button id="cancel" type="button" class="ghost" hidden data-i18n="button.cancel">Cancel</button>
-				<button id="convert" type="button" class="primary" aria-keyshortcuts="Enter"><span id="convert-label" data-i18n="convert.button">Convert</span><small class="shortcut" aria-hidden="true">(Enter)</small></button>
+			<div class="Files__EngineError" id="cjxl-error" role="alert" hidden data-i18n="engine.missing">The conversion engine (cjxl) was not found. Reinstall the app.</div>
+			<div class="Files__Footer">
+				<div class="Files__Summary" id="summary"></div>
+				<div class="Progress"><div class="Progress__Track"><div class="Progress__Bar" id="progress-bar"></div></div><span class="Progress__Spinner" id="progress-spinner" aria-hidden="true" hidden></span></div>
+				<button class="Button -ghost" id="cancel" type="button" hidden data-i18n="button.cancel">Cancel</button>
+				<button class="Button -primary" id="convert" type="button" aria-keyshortcuts="Enter"><span id="convert-label" data-i18n="convert.button">Convert</span><small class="Button__Shortcut" aria-hidden="true">(Enter)</small></button>
 			</div>
 
-			<button id="preview-overlay" class="preview-overlay" type="button" aria-label="Close" data-i18n-aria-label="button.close" hidden></button>
-			<section id="preview-modal" class="preview-modal" aria-label="Preview" data-i18n-aria-label="preview.aria" hidden>
-				<div class="preview-panel">
-					<header class="preview-header">
-						<div class="preview-heading">
+			<button class="PreviewOverlay" id="preview-overlay" type="button" aria-label="Close" data-i18n-aria-label="button.close" hidden></button>
+			<section class="Preview" id="preview-modal" aria-label="Preview" data-i18n-aria-label="preview.aria" hidden>
+				<div class="Preview__Panel">
+					<header class="Preview__Header">
+						<div class="Preview__Heading">
 							<strong id="preview-title"></strong>
-							<span id="preview-meta" class="hint"></span>
-							<span id="preview-settings" class="hint"></span>
+							<span class="Hint" id="preview-meta"></span>
+							<span class="Hint" id="preview-settings"></span>
 						</div>
-						<div class="preview-controls">
-							<div class="preview-zoom">
-								<button id="preview-zoom-out" type="button" class="small" aria-label="Zoom Out" data-i18n-aria-label="preview.zoomOut">−</button>
-								<span id="preview-zoom-value" class="preview-zoom-value">100%</span>
-								<button id="preview-zoom-in" type="button" class="small" aria-label="Zoom In" data-i18n-aria-label="preview.zoomIn">+</button>
-								<button id="preview-fit" type="button" class="small" data-i18n="preview.fit">Fit</button>
-								<button id="preview-100" type="button" class="small">100%</button>
+						<div class="Preview__Controls">
+							<div class="Preview__Zoom">
+								<button class="Button -small" id="preview-zoom-out" type="button" aria-label="Zoom Out" data-i18n-aria-label="preview.zoomOut">−</button>
+								<span class="Preview__ZoomValue" id="preview-zoom-value">100%</span>
+								<button class="Button -small" id="preview-zoom-in" type="button" aria-label="Zoom In" data-i18n-aria-label="preview.zoomIn">+</button>
+								<button class="Button -small" id="preview-fit" type="button" data-i18n="preview.fit">Fit</button>
+								<button class="Button -small" id="preview-100" type="button">100%</button>
 							</div>
-							<button id="preview-close" type="button" class="small" data-i18n="button.close">Close</button>
+							<button class="Button -small" id="preview-close" type="button" data-i18n="button.close">Close</button>
 						</div>
 					</header>
-					<div id="preview-stage" class="preview-stage">
-						<div id="preview-loading" class="preview-loading" hidden data-i18n="preview.loading">Generating…</div>
-						<div id="preview-compare" class="preview-compare" hidden>
+					<div class="Preview__Stage" id="preview-stage">
+						<div class="Preview__Loading" id="preview-loading" hidden data-i18n="preview.loading">Generating…</div>
+						<div class="Preview__Compare" id="preview-compare" hidden>
 							<img id="preview-jxl" alt="Decoded JXL" data-i18n-alt="preview.jxlAlt">
-							<div id="preview-original-clip" class="preview-original-clip">
+							<div class="Preview__OriginalClip" id="preview-original-clip">
 								<img id="preview-original" alt="Original image" data-i18n-alt="preview.originalAlt">
 							</div>
 						</div>
-						<div id="preview-divider" class="preview-divider" role="slider" aria-label="Comparison position" data-i18n-aria-label="preview.divider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0" hidden>
-							<span></span>
+						<div class="Preview__Divider" id="preview-divider" role="slider" aria-label="Comparison position" data-i18n-aria-label="preview.divider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0" hidden>
+							<span class="Preview__DividerHandle"></span>
 						</div>
 					</div>
-					<div class="preview-legend"><span data-i18n="preview.legendOriginal">Left: Original</span><span data-i18n="preview.legendJxl">Right: JXL</span></div>
+					<div class="Preview__Legend"><span data-i18n="preview.legendOriginal">Left: Original</span><span data-i18n="preview.legendJxl">Right: JXL</span></div>
 				</div>
 			</section>
 		</main>
 
-		<aside class="settings">
+		<aside class="Settings">
 
-			<section>
-				<h2 data-i18n="settings.quality">Quality</h2>
+			<section class="Settings__Section">
+				<h2 class="Settings__Heading" data-i18n="settings.quality">Quality</h2>
 
-				<div class="field" id="distance-field">
-					<div class="field-head">
-						<label for="distance">Distance</label>
+				<div class="Field" id="distance-field">
+					<div class="Field__Head">
+						<label class="Field__Label" for="distance">Distance</label>
 						<input type="number" min="0" max="10" step="1" data-option="distance" data-pair="distance-range">
 					</div>
 					<input id="distance" type="range" min="0" max="10" step="1" data-option="distance" data-pair="distance-range">
-					<p class="hint" data-i18n="distance.hint">Lower values mean higher quality. 0 = lossless, 1 = visually lossless. Recommended: 1–3.</p>
+					<p class="Hint" data-i18n="distance.hint">Lower values mean higher quality. 0 = lossless, 1 = visually lossless. Recommended: 1–3.</p>
 				</div>
 
-				<label class="check"><input id="lossless" type="checkbox"> <span data-i18n="lossless.label">Lossless (Distance 0)</span></label>
+				<label class="Check"><input id="lossless" type="checkbox"> <span data-i18n="lossless.label">Lossless (Distance 0)</span></label>
 
-				<div class="field">
-					<div class="field-head">
-						<label for="effort">Effort</label>
-						<span><input type="number" min="1" max="10" step="1" data-option="effort"> <span id="effort-name" class="badge"></span></span>
+				<div class="Field">
+					<div class="Field__Head">
+						<label class="Field__Label" for="effort">Effort</label>
+						<span><input type="number" min="1" max="10" step="1" data-option="effort"> <span class="Field__Badge" id="effort-name"></span></span>
 					</div>
 					<input id="effort" type="range" min="1" max="10" step="1" data-option="effort">
-					<p class="hint" data-i18n="effort.hint">Higher values compress better but take longer to encode. Default: 7. Use 10 if encoding time is not a concern.</p>
+					<p class="Hint" data-i18n="effort.hint">Higher values compress better but take longer to encode. Default: 7. Use 10 if encoding time is not a concern.</p>
 				</div>
-				<p id="jpeg-notice" class="hint" hidden></p>
+				<p class="Hint" id="jpeg-notice" hidden></p>
 			</section>
 
-			<details>
-				<summary data-i18n="advanced.title">Advanced Options</summary>
+			<details class="Settings__Section">
+				<summary class="Settings__Summary" data-i18n="advanced.title">Advanced Options</summary>
 
-				<div class="grid">
-					<label>Alpha distance
+				<div class="OptionGrid">
+					<label class="OptionGrid__Item">Alpha distance
 						<input type="number" min="0" max="25" step="0.05" placeholder="0 (default)" data-i18n-placeholder="alphaDistance.placeholder" data-option="alphaDistance" data-nullable>
 					</label>
 
-					<label>Modular
+					<label class="OptionGrid__Item">Modular
 						<select data-option="modular">
 							<option value="auto" data-i18n="option.auto">Auto</option>
 							<option value="0" data-i18n="option.forceVarDct">Force VarDCT</option>
@@ -126,7 +126,7 @@
 						</select>
 					</label>
 
-					<label><span data-i18n="epf.label">EPF (Edge-Preserving Filter)</span>
+					<label class="OptionGrid__Item"><span data-i18n="epf.label">EPF (Edge-Preserving Filter)</span>
 						<select data-option="epf">
 							<option value="-1" data-i18n="option.auto">Auto</option>
 							<option value="0" data-i18n="option.offZero">0 (Off)</option>
@@ -136,7 +136,7 @@
 						</select>
 					</label>
 
-					<label>Gaborish
+					<label class="OptionGrid__Item">Gaborish
 						<select data-option="gaborish">
 							<option value="auto" data-i18n="option.auto">Auto</option>
 							<option value="0" data-i18n="option.off">Off</option>
@@ -144,11 +144,11 @@
 						</select>
 					</label>
 
-					<label>Photon noise ISO
+					<label class="OptionGrid__Item">Photon noise ISO
 						<input type="number" min="0" max="51200" step="100" data-option="photonNoiseIso">
 					</label>
 
-					<label>Faster decoding
+					<label class="OptionGrid__Item">Faster decoding
 						<select data-option="fasterDecoding">
 							<option value="0" data-i18n="option.defaultZero">0 (Default)</option>
 							<option value="1">1</option>
@@ -158,7 +158,7 @@
 						</select>
 					</label>
 
-					<label>Resampling
+					<label class="OptionGrid__Item">Resampling
 						<select data-option="resampling">
 							<option value="-1" data-i18n="option.auto">Auto</option>
 							<option value="1">1x1</option>
@@ -168,7 +168,7 @@
 						</select>
 					</label>
 
-					<label>Keep invisible
+					<label class="OptionGrid__Item">Keep invisible
 						<select data-option="keepInvisible">
 							<option value="auto" data-i18n="option.auto">Auto</option>
 							<option value="0" data-i18n="option.off">Off</option>
@@ -176,47 +176,47 @@
 						</select>
 					</label>
 
-					<label>Brotli effort
+					<label class="OptionGrid__Item">Brotli effort
 						<input type="number" min="0" max="11" step="1" data-option="brotliEffort">
 					</label>
 
-					<label id="threads-option"><span data-i18n="threads.label">Threads</span>
+					<label class="OptionGrid__Item" id="threads-option"><span data-i18n="threads.label">Threads</span>
 						<input type="number" min="-1" max="256" step="1" data-option="numThreads">
 					</label>
 				</div>
 
-				<label class="check"><input type="checkbox" data-option="progressive"> <span data-i18n="option.progressive">Progressive</span></label>
-				<label class="check"><input type="checkbox" data-option="container"> <span data-i18n="option.forceContainer">Force container format</span></label>
+				<label class="Check"><input type="checkbox" data-option="progressive"> <span data-i18n="option.progressive">Progressive</span></label>
+				<label class="Check"><input type="checkbox" data-option="container"> <span data-i18n="option.forceContainer">Force container format</span></label>
 
-				<h3 data-i18n="metadata.title">Metadata</h3>
-				<div class="inline-checks">
-					<label class="check"><input type="checkbox" data-option="stripExif" data-invert> <span data-i18n="metadata.preserveExif">Keep EXIF</span></label>
-					<label class="check"><input type="checkbox" data-option="stripXmp"> <span data-i18n="metadata.removeXmp">Remove XMP</span></label>
-					<label class="check"><input type="checkbox" data-option="stripJumbf"> <span data-i18n="metadata.removeJumbf">Remove JUMBF</span></label>
+				<h3 class="Settings__Subheading" data-i18n="metadata.title">Metadata</h3>
+				<div class="InlineChecks">
+					<label class="Check"><input type="checkbox" data-option="stripExif" data-invert> <span data-i18n="metadata.preserveExif">Keep EXIF</span></label>
+					<label class="Check"><input type="checkbox" data-option="stripXmp"> <span data-i18n="metadata.removeXmp">Remove XMP</span></label>
+					<label class="Check"><input type="checkbox" data-option="stripJumbf"> <span data-i18n="metadata.removeJumbf">Remove JUMBF</span></label>
 				</div>
-				<p class="hint" data-i18n="metadata.exifWarning">EXIF cannot be preserved from AVIF, BMP, or ICO inputs.</p>
+				<p class="Hint" data-i18n="metadata.exifWarning">EXIF cannot be preserved from AVIF, BMP, or ICO inputs.</p>
 
-				<label class="block"><span data-i18n="arguments.label">Additional cjxl arguments</span>
+				<label class="LabeledInput"><span data-i18n="arguments.label">Additional cjxl arguments</span>
 					<input type="text" placeholder="Example: --codestream_level=10 -x color_space=sRGB" data-i18n-placeholder="arguments.placeholder" data-option="extraArgs" spellcheck="false">
 				</label>
 			</details>
 
-			<section>
-				<h2 data-i18n="output.title">Output</h2>
+			<section class="Settings__Section">
+				<h2 class="Settings__Heading" data-i18n="output.title">Output</h2>
 
-				<div id="output-mode-selector" class="segmented" role="radiogroup">
-					<label data-output-mode="download"><input type="radio" name="output-mode" value="download" data-setting="outputMode"> <span data-i18n="outputMode.download">Download</span></label>
-					<label data-output-mode="same"><input type="radio" name="output-mode" value="same" data-setting="outputMode"> <span data-i18n="outputMode.same">Same as source</span></label>
-					<label data-output-mode="folder"><input type="radio" name="output-mode" value="folder" data-setting="outputMode"> <span data-i18n="outputMode.folder">Choose folder</span></label>
+				<div class="Segmented" id="output-mode-selector" role="radiogroup">
+					<label class="Segmented__Option" data-output-mode="download"><input type="radio" name="output-mode" value="download" data-setting="outputMode"> <span data-i18n="outputMode.download">Download</span></label>
+					<label class="Segmented__Option" data-output-mode="same"><input type="radio" name="output-mode" value="same" data-setting="outputMode"> <span data-i18n="outputMode.same">Same as source</span></label>
+					<label class="Segmented__Option" data-output-mode="folder"><input type="radio" name="output-mode" value="folder" data-setting="outputMode"> <span data-i18n="outputMode.folder">Choose folder</span></label>
 				</div>
-				<button id="save-zip" type="button" class="primary wide" hidden data-i18n="output.saveZip">Save All as ZIP</button>
+				<button class="Button -primary -wide" id="save-zip" type="button" hidden data-i18n="output.saveZip">Save All as ZIP</button>
 
-				<div class="path-row" id="output-dir-row">
-					<span id="output-dir" class="path" data-i18n="output.none">None selected</span>
-					<button id="choose-output" type="button" class="small" data-i18n="button.choose">Choose</button>
+				<div class="OutputPath" id="output-dir-row">
+					<span class="OutputPath__Value" id="output-dir" data-i18n="output.none">None selected</span>
+					<button class="Button -small" id="choose-output" type="button" data-i18n="button.choose">Choose</button>
 				</div>
 
-				<label class="block" id="conflict-option"><span data-i18n="conflict.label">If a file already exists</span>
+				<label class="LabeledInput" id="conflict-option"><span data-i18n="conflict.label">If a file already exists</span>
 					<select data-setting="conflict">
 						<option value="rename" data-i18n="conflict.rename">Save with a new name (-1, -2…)</option>
 						<option value="overwrite" data-i18n="conflict.overwrite">Overwrite</option>
@@ -226,12 +226,12 @@
 
 			</section>
 
-			<button id="reset-options" type="button" class="ghost wide" data-i18n="settings.reset">Reset Settings</button>
-			<div class="app-info-row">
-				<span id="app-version" class="hint"></span>
-				<button id="update-link" type="button" class="link" hidden></button>
+			<button class="Button -ghost -wide Settings__Reset" id="reset-options" type="button" data-i18n="settings.reset">Reset Settings</button>
+			<div class="AppInfo">
+				<span class="Hint" id="app-version"></span>
+				<button class="Button -link" id="update-link" type="button" hidden></button>
 			</div>
-			<div id="web-notice" class="web-notice" hidden>
+			<div class="WebNotice" id="web-notice" hidden>
 				<p data-i18n="webNotice.privacy">Images are processed in your browser and are never uploaded.</p>
 				<p id="web-notice-speed" data-i18n="webNotice.desktopSpeed">The desktop app converts 2–5× faster.</p>
 				<p><a href="https://github.com/yomotsu/jxlpress/releases" target="_blank" rel="noopener" data-i18n="web.downloadDesktop">Download the desktop app</a></p>
@@ -242,25 +242,25 @@
 	</div>
 
 	<template id="row-template">
-		<tr>
-			<td class="col-select"><input class="select" type="checkbox" aria-label="Select this item" data-i18n-aria-label="row.select"></td>
-			<td class="col-name">
-				<div class="file-cell">
-					<div class="thumbnail" aria-hidden="true">
-						<span class="thumbnail-placeholder"></span>
-						<img class="thumbnail-image" alt="" draggable="false" hidden>
+		<tr class="FileTable__Row">
+			<td class="FileTable__Cell -select"><input class="FileTable__RowSelect" type="checkbox" aria-label="Select this item" data-i18n-aria-label="row.select"></td>
+			<td class="FileTable__Cell -name">
+				<div class="FileCell">
+					<div class="FileCell__Thumbnail" aria-hidden="true">
+						<span class="FileCell__Placeholder"></span>
+						<img class="FileCell__Image" alt="" draggable="false" hidden>
 					</div>
-					<div class="file-label"><span class="name"></span><span class="dir"></span></div>
+					<div class="FileCell__Label"><span class="FileCell__Name"></span><span class="FileCell__Dir"></span></div>
 				</div>
 			</td>
-			<td class="col-num in-size"></td>
-			<td class="col-num out-size"></td>
-			<td class="col-num ratio"></td>
-			<td class="col-status"><span class="status"></span></td>
-			<td class="col-actions">
-				<button type="button" class="small preview" data-i18n="row.preview">Preview</button>
-				<button type="button" class="icon reveal" title="Show in Folder" data-i18n-title="row.reveal" hidden>↗</button>
-				<button type="button" class="icon remove" title="Remove from List" data-i18n-title="row.remove">×</button>
+			<td class="FileTable__Cell -num"><span class="FileTable__RowInputSize"></span></td>
+			<td class="FileTable__Cell -num"><span class="FileTable__RowOutputSize"></span></td>
+			<td class="FileTable__Cell -num"><span class="FileTable__RowRatio"></span></td>
+			<td class="FileTable__Cell -status"><span class="Status"></span></td>
+			<td class="FileTable__Cell -actions">
+				<button class="Button -small FileTable__RowPreview" type="button" data-i18n="row.preview">Preview</button>
+				<button class="Button -icon FileTable__RowReveal" type="button" title="Show in Folder" data-i18n-title="row.reveal" hidden>↗</button>
+				<button class="Button -icon FileTable__RowRemove" type="button" title="Remove from List" data-i18n-title="row.remove">×</button>
 			</td>
 		</tr>
 	</template>

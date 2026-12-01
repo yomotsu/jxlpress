@@ -12,7 +12,7 @@ test( 'renderer and about pages stay hidden until translation setup completes', 
 	for ( const file of [ 'src/renderer/style.css', 'src/renderer/about.css' ] ) {
 
 		const source = fs.readFileSync( path.join( root, file ), 'utf8' );
-		assert.match( source, /html:not\(\[data-i18n-ready\]\) body\s*\{\s*visibility:\s*hidden;\s*\}/, `${ file } should hide the page before translations are ready` );
+		assert.match( source, /html:not\( \[data-i18n-ready\] \) body\s*\{\s*visibility:\s*hidden;\s*\}/, `${ file } should hide the page before translations are ready` );
 
 	}
 

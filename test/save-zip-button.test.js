@@ -12,14 +12,14 @@ const renderer = fs.readFileSync( path.join( root, 'src/renderer/renderer.js' ),
 test( 'places the initially hidden wide ZIP button in the output section', () => {
 
 	const outputHeading = html.indexOf( 'data-i18n="output.title">Output</h2>' );
-	const outputSectionStart = html.lastIndexOf( '<section>', outputHeading );
+	const outputSectionStart = html.lastIndexOf( '<section class="Settings__Section">', outputHeading );
 	const outputSectionEnd = html.indexOf( '</section>', outputHeading );
 	const outputSection = html.slice( outputSectionStart, outputSectionEnd );
-	const footerStart = html.indexOf( '<div class="footer">' );
+	const footerStart = html.indexOf( '<div class="Files__Footer">' );
 	const footerEnd = html.indexOf( '\n\t\t\t</div>', footerStart );
 	const footer = html.slice( footerStart, footerEnd );
 
-	assert.match( outputSection, /<div[^>]*class="segmented"[^>]*>[\s\S]*?<\/div>\s*<button id="save-zip" type="button" class="primary wide" hidden data-i18n="output\.saveZip">/ );
+	assert.match( outputSection, /<div[^>]*class="Segmented"[^>]*>[\s\S]*?<\/div>\s*<button class="Button -primary -wide" id="save-zip" type="button" hidden data-i18n="output\.saveZip">/ );
 	assert.doesNotMatch( footer, /id="save-zip"/ );
 
 } );
@@ -60,7 +60,7 @@ test( 'keeps native output modes and conflict option available', () => {
 	const styles = fs.readFileSync( path.join( root, 'src/renderer/style.css' ), 'utf8' );
 	assert.match( preload, /outputModes: \[ 'folder', 'same' \]/ );
 	assert.match( preload, /conflictOption: true/ );
-	assert.match( styles, /\.block\[hidden\]\s*\{\s*display: none;/ );
-	assert.match( styles, /\.segmented\[hidden\]\s*\{\s*display: none;/ );
+	assert.match( styles, /\.LabeledInput \{(?:(?!\n\})[\s\S])*&\[hidden\]\s*\{\s*display: none;/ );
+	assert.match( styles, /\.Segmented \{(?:(?!\n\})[\s\S])*&\[hidden\]\s*\{\s*display: none;/ );
 
 } );

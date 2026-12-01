@@ -15,10 +15,12 @@ test( 'places a dismissible overlay below the preview and above the files area',
 	const overlayIndex = html.indexOf( 'id="preview-overlay"' );
 	const previewIndex = html.indexOf( 'id="preview-modal"' );
 	assert.ok( overlayIndex >= 0 && overlayIndex < previewIndex );
-	assert.match( html, /id="preview-overlay"[^>]*class="preview-overlay"[^>]*hidden/ );
-	assert.match( styles, /\.preview-overlay\s*\{[^}]*z-index:\s*4;/ );
-	assert.match( styles, /\.preview-modal\s*\{[^}]*z-index:\s*5;/ );
-	assert.match( styles, /\.preview-overlay\[hidden\]\s*\{\s*display:\s*none;/ );
+	assert.match( html, /class="PreviewOverlay" id="preview-overlay"[^>]*hidden/ );
+	assert.match( styles, /--z-preview-overlay:\s*4;/ );
+	assert.match( styles, /--z-preview:\s*5;/ );
+	assert.match( styles, /\.PreviewOverlay\s*\{[^}]*z-index:\s*var\( --z-preview-overlay \);/ );
+	assert.match( styles, /\.Preview\s*\{[^}]*z-index:\s*var\( --z-preview \);/ );
+	assert.match( styles, /\.PreviewOverlay \{(?:(?!\n\})[\s\S])*&\[hidden\]\s*\{\s*display:\s*none;/ );
 	assert.match( renderer, /elements\.previewOverlay\.addEventListener\( 'click', \(\) => closePreview\(\) \)/ );
 
 } );
