@@ -1,0 +1,75 @@
+'use strict';
+
+const test = require( 'node:test' );
+const assert = require( 'node:assert' );
+const fs = require( 'node:fs' );
+const path = require( 'node:path' );
+const { pathToFileURL } = require( 'node:url' );
+const { prepareEncode } = require( '../src/shared/prepare-encode.mjs' );
+const { handleMessage } = require( '../src/web/engine-jobs.mjs' );
+const { createEngine } = require( '../src/web/engine.mjs' );
+
+const wasmDirectory = path.join( __dirname, '..', 'vendor', 'cjxl', 'wasm' );
+const wasmMissing = ! fs.existsSync( path.join( wasmDirectory, 'cjxl.mjs' ) );
+const wasmSkip = wasmMissing ? 'vendor/cjxl/wasm/cjxl.mjs is not available' : false;
+const fixturePath = path.join( __dirname, 'fixtures', 'p3-exif.heic' );
+let enginePromise = null;
+
+async function getEngine() {
+
+	if ( enginePromise ) return enginePromise;
+
+	enginePromise = ( async () => {
+
+		const [ cjxlModule, djxlModule ] = await Promise.all( [
+			import( pathToFileURL( path.join( wasmDirectory, 'cjxl.mjs' ) ).href ),
+			import( pathToFileURL( path.join( wasmDirectory, 'djxl.mjs' ) ).href ),
+		] );
+		const makeTool = ( name, module ) => ( {
+			factory: module.default,
+			loadModule: () => WebAssembly.compile( fs.readFileSync( path.join( wasmDirectory, `${ name }.wasm` ) ) ),
+		} );
+
+		return createEngine( {
+			cjxl: makeTool( 'cjxl', cjxlModule ),
+			djxl: makeTool( 'djxl', djxlModule ),
+		} );
+
+	} )();
+
+	return enginePromise;
+
+}
+
+test( 'WASM cjxl encodes the HEIC fixture', { skip: wasmSkip }, async () => {
+
+	const engine = await getEngine();
+	const bytes = fs.readFileSync( fixturePath );
+	const { files, args } = await prepareEncode( { inputName: 'p3-exif.heic', bytes, options: {} } );
+	const result = await engine.runTool( 'cjxl', args, files, [ 'output.jxl' ] );
+
+	assert.strictEqual( result.code, 0 );
+	assert.ok( result.files.has( 'output.jxl' ) );
+
+} );
+
+test( 'WASM cjxl reports a corrupt PNG as a nonzero result', { skip: wasmSkip }, async () => {
+
+	const engine = await getEngine();
+	const result = await engine.runTool( 'cjxl', [ 'input.png', 'output.jxl' ], new Map( [ [ 'input.png', new Uint8Array( [ 1, 2, 3 ] ) ] ] ), [ 'output.jxl' ] );
+
+	assert.notStrictEqual( result.code, 0 );
+	assert.match( result.output, /Getting pixel data failed/ );
+
+} );
+
+test( 'preview message encodes and decodes to PNG bytes', { skip: wasmSkip }, async () => {
+
+	const engine = await getEngine();
+	const bytes = fs.readFileSync( fixturePath );
+	const response = await handleMessage( { type: 'preview', inputName: 'p3-exif.heic', bytes, pngBytes: null, options: {} }, engine );
+
+	assert.strictEqual( response.status, 'done' );
+	assert.deepStrictEqual( Array.from( response.pngBytes.subarray( 0, 8 ) ), [ 137, 80, 78, 71, 13, 10, 26, 10 ] );
+
+} );
