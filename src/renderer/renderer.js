@@ -47,6 +47,7 @@ const elements = {
 	saveZip: document.querySelector( '#save-zip' ),
 	outputModeSelector: document.querySelector( '#output-mode-selector' ),
 	convert: document.querySelector( '#convert' ),
+	convertLabel: document.querySelector( '#convert-label' ),
 	cancel: document.querySelector( '#cancel' ),
 	progressBar: document.querySelector( '#progress-bar' ),
 	summary: document.querySelector( '#summary' ),
@@ -412,7 +413,7 @@ function updateSelectionUI() {
 	elements.selectAll.checked = items.length > 0 && checkedCount === items.length;
 	elements.selectAll.indeterminate = checkedCount > 0 && checkedCount < items.length;
 	elements.selectAll.disabled = items.length === 0;
-	elements.convert.textContent = checkedCount > 0 ? t( 'convert.count', { count: checkedCount } ) : t( 'convert.button' );
+	elements.convertLabel.textContent = checkedCount > 0 ? t( 'convert.count', { count: checkedCount } ) : t( 'convert.button' );
 	elements.convert.disabled = ! cjxlInfo || checkedCount === 0 || convertRunning;
 
 }
@@ -642,6 +643,8 @@ async function choosePaths( position = null ) {
 
 		const paths = await window.api.add( position );
 		await addPaths( paths );
+		// Otherwise Enter right after adding would open the file picker again instead of converting.
+		if ( paths.length > 0 && document.activeElement === elements.add ) elements.add.blur();
 
 	} catch ( error ) {
 
@@ -1431,14 +1434,14 @@ function setupPreviewEvents() {
 
 		if ( isTextEntry( event.target ) ) return;
 
-		// Enter converts the checked items that are not converted yet. Buttons, links,
-		// selects and summaries keep their own Enter; checkboxes do not have one.
+		// Enter does what the Convert button does. Buttons, links, selects and
+		// summaries keep their own Enter; checkboxes do not have one.
 		if ( event.key === 'Enter' ) {
 
 			if ( event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ) return;
 			if ( event.target instanceof Element && event.target.closest( 'button, a, select, summary' ) ) return;
 			event.preventDefault();
-			convertItems( { unconvertedOnly: true } );
+			convertItems();
 			return;
 
 		}
@@ -1456,8 +1459,7 @@ function setupPreviewEvents() {
 
 }
 
-// unconvertedOnly: skip items that are already done or skipped (used by the Enter key).
-async function convertItems( { unconvertedOnly = false } = {} ) {
+async function convertItems() {
 
 	if ( convertRunning || ! cjxlInfo ) return;
 	if ( settings.outputMode === 'folder' && ! settings.outputDir ) {
@@ -1468,7 +1470,7 @@ async function convertItems( { unconvertedOnly = false } = {} ) {
 		return;
 	}
 
-	const queue = [ ...rows.values() ].filter( ( item ) => item.checked && ! ( unconvertedOnly && [ 'done', 'skipped' ].includes( item.status ) ) );
+	const queue = [ ...rows.values() ].filter( ( item ) => item.checked );
 	if ( queue.length === 0 ) return;
 
 	const optionsSnapshot = { ...options };
