@@ -445,7 +445,8 @@ function updateSummary() {
 function updateSaveZipButton() {
 
 	const hasOutputs = [ ...rows.values() ].some( ( item ) => item.status === 'done' && item.output );
-	elements.saveZip.hidden = ! features.zip || settings.outputMode !== 'download' || ! hasOutputs;
+	elements.saveZip.hidden = ! features.zip;
+	elements.saveZip.disabled = settings.outputMode !== 'download' || ! hasOutputs;
 
 }
 
@@ -1654,6 +1655,8 @@ function setupEvents() {
 async function initialize() {
 
 	for ( const label of outputModeLabels ) label.hidden = ! features.outputModes.includes( label.dataset.outputMode );
+	elements.saveZip.hidden = ! features.zip;
+	elements.saveZip.disabled = true;
 	elements.threadsOption.hidden = ! features.threadsOption;
 	elements.webNotice.hidden = ! features.webNotice;
 	const savedValue = safeStorageRead();
