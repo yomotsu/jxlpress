@@ -8,6 +8,7 @@ import { createLimiter } from './limit.mjs';
 import { WorkerPool } from './worker-pool.mjs';
 import { createConvert } from './convert.mjs';
 import { threadPlan } from './thread-plan.mjs';
+import { createEngineResourceLoader, loadEngineResourcesWithFallback } from './engine-resources.mjs';
 import { createZip } from './zip.mjs';
 import { discard, download, storeResult, zipEntries } from './output-store.mjs';
 import { ensureIsolation } from './isolation.mjs';
@@ -50,6 +51,28 @@ const TEXT_ENTRY_SELECTOR = 'textarea, input:not([type=checkbox]):not([type=radi
 let threadSettings = threadPlan( navigator.hardwareConcurrency, isolated );
 // In dev, Vite serves the renderer root at '/', so document.baseURI resolves there. In builds, base: './' keeps it relative to the deployed page, including GitHub Pages subpaths.
 const workerBaseUrl = new URL( './', document.baseURI ).href;
+const appVersion = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
+
+function versionedResourceUrl( path ) {
+
+	const url = new URL( path, workerBaseUrl );
+	if ( appVersion ) url.searchParams.set( 'v', appVersion );
+	return url.href;
+
+}
+
+const loadEngineResources = createEngineResourceLoader( {
+	singleThreadWasm: { cjxl: cjxlWasmUrl, djxl: djxlWasmUrl },
+	threadedWasm: {
+		cjxl: versionedResourceUrl( 'wasm-mt/cjxl.wasm' ),
+		djxl: versionedResourceUrl( 'wasm-mt/djxl.wasm' ),
+	},
+	threadedGlue: {
+		cjxl: versionedResourceUrl( 'wasm-mt/cjxl.js' ),
+		djxl: versionedResourceUrl( 'wasm-mt/djxl.js' ),
+	},
+} );
+
 const features = {
 	outputModes: [ 'download' ],
 	conflictOption: false,
@@ -80,6 +103,7 @@ let convertPool = null;
 let previewPool = null;
 let thumbnailPool = null;
 let convertFunction = null;
+const pendingEngineJobs = new Map();
 const limitThumbnail = createLimiter( 4 );
 let previewSerial = 0;
 let thumbnailSerial = 0;
@@ -89,6 +113,71 @@ let clipboardSerial = 0;
 function createPool( size ) {
 
 	return new WorkerPool( () => new Worker( new URL( './engine-worker.js', import.meta.url ), { type: 'module' } ), size );
+
+}
+
+function engineResourceError( error ) {
+
+	const message = error && error.message ? error.message : String( error );
+	if ( ( error && error.name === 'RangeError' ) || /RangeError|memory|Aborted\(OOM\)/i.test( message ) ) return new Error( t( 'error.memory' ) );
+	return error && typeof error === 'object' ? error : new Error( message );
+
+}
+
+async function runEngineJob( pool, id, message, transfer, threads ) {
+
+	let cancelJob;
+	const job = { cancelled: false };
+	const cancelled = new Promise( ( resolve ) => {
+
+		cancelJob = () => {
+			job.cancelled = true;
+			resolve( { status: 'cancelled' } );
+		};
+
+	} );
+	job.cancel = cancelJob;
+	pendingEngineJobs.set( id, job );
+	try {
+		return await Promise.race( [ runEngineJobRequest( pool, id, message, transfer, threads, job ), cancelled ] );
+	} finally {
+		if ( pendingEngineJobs.get( id ) === job ) pendingEngineJobs.delete( id );
+	}
+
+}
+
+async function runEngineJobRequest( pool, id, message, transfer, threads, job ) {
+
+	let loaded;
+	try {
+
+		loaded = await loadEngineResourcesWithFallback( loadEngineResources, message, threads > 0, useSingleThreadEngine );
+
+	} catch ( error ) {
+
+		throw engineResourceError( error );
+
+	}
+	const requestThreads = loaded.threaded ? threads : 0;
+	if ( job.cancelled ) return { status: 'cancelled' };
+
+	const response = await pool.run( id, {
+		...message,
+		threads: requestThreads,
+		baseUrl: workerBaseUrl,
+		engineResources: loaded.resources,
+	}, transfer );
+	return loaded.threadsUnavailable ? { ...response, threadsUnavailable: true } : response;
+
+}
+
+function cancelEngineJobs( ids ) {
+
+	for ( const id of ids ) {
+		const job = pendingEngineJobs.get( id );
+		if ( job ) job.cancel();
+	}
+	for ( const pool of [ convertPool, previewPool, thumbnailPool ] ) if ( pool ) pool.cancel( ids );
 
 }
 
@@ -121,7 +210,7 @@ function getConvertFunction() {
 		const requestPool = {
 			run( id, message, transfer ) {
 
-				return pool.run( id, { ...message, threads: threadSettings.threads, baseUrl: workerBaseUrl }, transfer ).then( ( response ) => {
+				return runEngineJob( pool, id, message, transfer, threadSettings.threads ).then( ( response ) => {
 
 					if ( response && response.threadsUnavailable ) useSingleThreadEngine();
 					return response;
@@ -350,7 +439,16 @@ const api = {
 			const file = getFile( path );
 			const bytes = new Uint8Array( await file.arrayBuffer() );
 			const id = `thumbnail-${ ++ thumbnailSerial }`;
-			const response = await getThumbnailPool().run( id, { type: 'thumbnail', locale: getLocale(), inputName: path, bytes, size: 160, threads: 0, baseUrl: workerBaseUrl }, [ bytes.buffer ] );
+			let response;
+			try {
+
+				response = await runEngineJob( getThumbnailPool(), id, { type: 'thumbnail', locale: getLocale(), inputName: path, bytes, size: 160 }, [ bytes.buffer ], 0 );
+
+			} catch {
+
+				return null;
+
+			}
 			return response.status === 'done' ? response.dataUrl : null;
 
 		} );
@@ -370,22 +468,20 @@ const api = {
 
 		const pool = getPreviewPool();
 		const request = ++ previewSerial;
-		pool.cancel( [ 'preview' ] );
+		cancelEngineJobs( [ 'preview' ] );
 		try {
 
 			const file = getFile( job.input );
 			const bytes = new Uint8Array( await file.arrayBuffer() );
 			if ( request !== previewSerial ) return { status: 'cancelled' };
-			const response = await pool.run( 'preview', {
+			const response = await runEngineJob( pool, 'preview', {
 				type: 'preview',
 				locale: getLocale(),
 				inputName: job.input,
 				bytes,
 				pngBytes: job.pngBytes || null,
 				options: job.options || {},
-				threads: threadSettings.threads,
-				baseUrl: workerBaseUrl,
-			}, [ bytes.buffer ] );
+			}, [ bytes.buffer ], threadSettings.threads );
 			if ( response && response.threadsUnavailable ) useSingleThreadEngine();
 			if ( response.status !== 'done' ) return response.status === 'cancelled' ? { status: 'cancelled' } : response;
 			return {
@@ -406,7 +502,7 @@ const api = {
 	},
 	async cancel( ids ) {
 
-		for ( const pool of [ convertPool, previewPool, thumbnailPool ] ) if ( pool ) pool.cancel( ids );
+		cancelEngineJobs( ids );
 
 	},
 	async discard( ids ) {

@@ -204,6 +204,11 @@ export default defineConfig( {
 	worker: {
 		format: 'es',
 		plugins: () => [ nodeModuleShimPlugin() ],
+		rolldownOptions: {
+			output: {
+				codeSplitting: false,
+			},
+		},
 	},
 	build: {
 		outDir: '../../dist-web',

@@ -1,28 +1,19 @@
 import createCjxl from '../../vendor/cjxl/wasm/cjxl.mjs';
-import cjxlWasmUrl from '../../vendor/cjxl/wasm/cjxl.wasm?url';
 import createDjxl from '../../vendor/cjxl/wasm/djxl.mjs';
-import djxlWasmUrl from '../../vendor/cjxl/wasm/djxl.wasm?url';
 import { createEngine } from './engine.mjs';
 import { handleMessage } from './engine-jobs.mjs';
 import { setLocale, t } from '../shared/i18n.mjs';
 import { usesThreadedEngine } from './thread-plan.mjs';
 import { runWithThreadFallback } from './thread-fallback.mjs';
 
-const appVersion = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
+let activeEngineResources = { single: {}, threaded: {}, threadedGlue: {} };
+const threadedGlueBlobUrls = new Map();
 
-function versionedUrl( url ) {
+function moduleFor( name, threaded ) {
 
-	const result = new URL( url );
-	if ( appVersion ) result.searchParams.set( 'v', appVersion );
-	return result.href;
-
-}
-
-function locateVersionedFile( glueUrl, path, prefix ) {
-
-	const result = new URL( path, prefix || new URL( './', glueUrl ) );
-	if ( result.pathname.endsWith( '.wasm' ) && appVersion ) result.searchParams.set( 'v', appVersion );
-	return result.href;
+	const module = activeEngineResources[ threaded ? 'threaded' : 'single' ]?.[ name ];
+	if ( ! module ) throw new Error( t( 'error.engineStopped' ) );
+	return module;
 
 }
 
@@ -31,52 +22,51 @@ function createSingleThreadEngine() {
 	return createEngine( {
 		cjxl: {
 			factory: createCjxl,
-			loadModule: () => WebAssembly.compileStreaming( fetch( cjxlWasmUrl ) ),
+			loadModule: () => moduleFor( 'cjxl', false ),
 		},
 		djxl: {
 			factory: createDjxl,
-			loadModule: () => WebAssembly.compileStreaming( fetch( djxlWasmUrl ) ),
+			loadModule: () => moduleFor( 'djxl', false ),
 		},
 	} );
 
 }
 
-// WebKit may send a nested worker's script request past the page's service worker, so it arrives
-// without COEP and is blocked. A blob worker inherits this worker's policy, so the pthread workers
-// run the glue from a blob made of its source (fetched as data, which COEP does not block). The
-// cache version applies to the fetched glue and its WASM URL; the pthread worker remains a blob URL.
-async function pthreadWorkerUrl( scriptUrl ) {
+function threadedGlueBlobUrl( name ) {
 
-	const response = await fetch( scriptUrl );
-	if ( ! response.ok ) throw new Error( `HTTP ${ response.status }` );
-	return URL.createObjectURL( new Blob( [ await response.text() ], { type: 'text/javascript' } ) );
+	if ( ! threadedGlueBlobUrls.has( name ) ) {
+		const source = activeEngineResources.threadedGlue?.[ name ];
+		if ( typeof source !== 'string' ) throw new Error( t( 'error.engineStopped' ) );
+		threadedGlueBlobUrls.set( name, URL.createObjectURL( new Blob( [ source ], { type: 'text/javascript' } ) ) );
+	}
+	return threadedGlueBlobUrls.get( name );
 
 }
 
-async function createThreadedEngine( baseUrl ) {
+function createThreadedFactory( name ) {
 
-	const cjxlUrl = versionedUrl( new URL( 'wasm-mt/cjxl.js', baseUrl ).href );
-	const djxlUrl = versionedUrl( new URL( 'wasm-mt/djxl.js', baseUrl ).href );
-	const [ { default: createThreadedCjxl }, { default: createThreadedDjxl }, cjxlWorkerUrl, djxlWorkerUrl ] = await Promise.all( [
-		import( /* @vite-ignore */ cjxlUrl ),
-		import( /* @vite-ignore */ djxlUrl ),
-		pthreadWorkerUrl( cjxlUrl ),
-		pthreadWorkerUrl( djxlUrl ),
-	] );
+	return async ( options ) => {
+
+		const scriptUrl = threadedGlueBlobUrl( name );
+		const { default: factory } = await import( /* @vite-ignore */ scriptUrl );
+		return factory( { ...options, pthreadWorkerUrl: scriptUrl } );
+
+	};
+
+}
+
+function createThreadedEngine() {
+
 	return createEngine( {
 		cjxl: {
-			factory: createThreadedCjxl,
-			factoryOptions: {
-				pthreadWorkerUrl: cjxlWorkerUrl,
-				locateFile: ( path, prefix ) => locateVersionedFile( cjxlUrl, path, prefix ),
-			},
+			factory: createThreadedFactory( 'cjxl' ),
+			loadModule: () => moduleFor( 'cjxl', true ),
+			factoryTimeoutMs: 30_000,
 		},
 		djxl: {
-			factory: createThreadedDjxl,
-			factoryOptions: {
-				pthreadWorkerUrl: djxlWorkerUrl,
-				locateFile: ( path, prefix ) => locateVersionedFile( djxlUrl, path, prefix ),
-			},
+			factory: createThreadedFactory( 'djxl' ),
+			loadModule: () => moduleFor( 'djxl', true ),
+			factoryTimeoutMs: 30_000,
 		},
 	} );
 
@@ -91,7 +81,7 @@ function getEngine( baseUrl, threaded ) {
 
 		if ( ! threadedEnginePromise ) {
 
-			threadedEnginePromise = createThreadedEngine( baseUrl ).catch( () => {
+			threadedEnginePromise = Promise.resolve().then( createThreadedEngine ).catch( () => {
 
 				threadedEnginePromise = null;
 				throw new Error( t( 'error.engineStopped' ) );
@@ -130,6 +120,7 @@ function errorResponse( error ) {
 self.onmessage = async ( event ) => {
 
 	const incomingMessage = event.data;
+	activeEngineResources = incomingMessage?.engineResources || { single: {}, threaded: {}, threadedGlue: {} };
 	setLocale( incomingMessage?.locale );
 
 	try {

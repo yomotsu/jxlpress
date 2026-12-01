@@ -175,6 +175,46 @@ test( 'runTool passes threads to --num_threads', async () => {
 
 } );
 
+test( 'runTool instantiates and receives the provided WebAssembly.Module', async () => {
+
+	const compiledModule = await WebAssembly.compile( new Uint8Array( [ 0, 97, 115, 109, 1, 0, 0, 0 ] ) );
+	let receivedModule;
+	let receivedInstance;
+	const filesystem = {
+		mkdir() {},
+		chdir() {},
+		writeFile() {},
+		analyzePath() {
+
+			return { exists: false };
+
+		},
+	};
+	const engine = createEngine( {
+		cjxl: {
+			factory: ( { instantiateWasm } ) => new Promise( ( resolve ) => {
+
+				instantiateWasm( {}, ( instance, module ) => {
+
+					receivedInstance = instance;
+					receivedModule = module;
+					resolve( { FS: filesystem, callMain: () => 0 } );
+
+				} );
+
+			} ),
+			loadModule: () => compiledModule,
+		},
+	} );
+
+	const result = await engine.runTool( 'cjxl', [], new Map(), [] );
+
+	assert.strictEqual( result.code, 0 );
+	assert.ok( receivedInstance instanceof WebAssembly.Instance );
+	assert.strictEqual( receivedModule, compiledModule );
+
+} );
+
 test( 'factory abort rejects a pending runTool', async () => {
 
 	const engine = createEngine( {
