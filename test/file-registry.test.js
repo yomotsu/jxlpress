@@ -1,0 +1,89 @@
+'use strict';
+
+const test = require( 'node:test' );
+const assert = require( 'node:assert' );
+const { registerFiles, filesFromDrop, getFile } = require( '../src/web/file-registry.mjs' );
+
+test( 'registerFiles filters unsupported and dot-prefixed files', () => {
+
+	const accepted = new File( [ 'png' ], 'photo.png' );
+	const unsupported = new File( [ 'text' ], 'notes.txt' );
+	const hidden = new File( [ 'hidden' ], '.hidden.png' );
+	const files = registerFiles( [ accepted, unsupported, hidden ] );
+
+	assert.strictEqual( files.length, 1 );
+	assert.match( files[ 0 ].path, /^web:\d+\/photo\.png$/ );
+	assert.strictEqual( files[ 0 ].size, accepted.size );
+	assert.strictEqual( files[ 0 ].displayDir, '' );
+	assert.strictEqual( getFile( files[ 0 ].path ), accepted );
+
+} );
+
+test( 'filesFromDrop registers files when entries are null', async () => {
+
+	const file = new File( [ 'image' ], 'image.webp' );
+	const registered = await filesFromDrop( [ file ], null );
+
+	assert.strictEqual( registered.length, 1 );
+	assert.strictEqual( registered[ 0 ].displayDir, '' );
+	assert.strictEqual( getFile( registered[ 0 ].path ), file );
+
+} );
+
+test( 'filesFromDrop reads directory entries recursively until empty', async () => {
+
+	const nestedFile = new File( [ 'nested' ], 'nested.jpg' );
+	const secondNestedFile = new File( [ 'second' ], 'second.webp' );
+	const rootFile = new File( [ 'root' ], 'root.png' );
+	const directory = makeDirectory( 'album', [ makeFile( nestedFile ), makeFile( secondNestedFile ) ] );
+	const rootEntry = makeFile( rootFile );
+	const registered = await filesFromDrop( [ rootFile ], [ directory, rootEntry ] );
+
+	assert.deepStrictEqual( registered.map( ( file ) => file.displayDir ), [ 'album', 'album', '' ] );
+	assert.deepStrictEqual( registered.map( ( file ) => file.size ), [ nestedFile.size, secondNestedFile.size, rootFile.size ] );
+	assert.strictEqual( getFile( registered[ 0 ].path ), nestedFile );
+	assert.strictEqual( getFile( registered[ 1 ].path ), secondNestedFile );
+	assert.strictEqual( getFile( registered[ 2 ].path ), rootFile );
+	assert.match( registered[ 0 ].path, /^web:\d+\/album\/nested\.jpg$/ );
+
+} );
+
+function makeFile( file ) {
+
+	return {
+		isFile: true,
+		isDirectory: false,
+		name: file.name,
+		file( success ) {
+
+			success( file );
+
+		},
+	};
+
+}
+
+function makeDirectory( name, entries ) {
+
+	let reads = 0;
+	return {
+		isFile: false,
+		isDirectory: true,
+		name,
+		createReader() {
+
+			return {
+				readEntries( success ) {
+
+					reads ++;
+					if ( reads === 1 ) success( entries.slice( 0, 1 ) );
+					else if ( reads === 2 ) success( entries.slice( 1 ) );
+					else success( [] );
+
+				},
+			};
+
+		},
+	};
+
+}

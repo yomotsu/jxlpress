@@ -1,0 +1,349 @@
+import cjxlWasmUrl from '../../vendor/cjxl/wasm/cjxl.wasm?url';
+import djxlWasmUrl from '../../vendor/cjxl/wasm/djxl.wasm?url';
+import { DEFAULT_OPTIONS, NATIVE_EXTENSIONS, DECODED_EXTENSIONS, HEIF_EXTENSIONS } from '../shared/cjxl-args.mjs';
+import { registerFiles, filesFromDrop, getFile } from './file-registry.mjs';
+import { WorkerPool } from './worker-pool.mjs';
+import { createConvert } from './convert.mjs';
+import { createZip } from './zip.mjs';
+import { chooseDirectory, discard, download, ensureDirectoryPermission, restoreDirectory, storeResult, writeToDirectory, zipEntries } from './output-store.mjs';
+
+const TEXT_ENTRY_SELECTOR = 'textarea, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button])';
+const features = {
+	outputModes: [ 'download', ...( 'showDirectoryPicker' in window ? [ 'folder' ] : [] ) ],
+	threadsOption: false,
+	updateCheck: false,
+	zip: true,
+	revealTitle: 'ダウンロード',
+	revealIcon: '↓',
+	webNotice: true,
+	concurrency: Math.min( 4, Math.max( 1, navigator.hardwareConcurrency - 1 ) ),
+	dropEntries: true,
+};
+const acceptedExtensions = [ ...NATIVE_EXTENSIONS, ...DECODED_EXTENSIONS, ...HEIF_EXTENSIONS ];
+const convertStore = { ensureDirectoryPermission, storeResult, writeToDirectory };
+let convertPool = null;
+let previewPool = null;
+let thumbnailPool = null;
+let convertFunction = null;
+let previewSerial = 0;
+let thumbnailSerial = 0;
+let clipboardFiles = [];
+let clipboardSerial = 0;
+
+function createPool( size ) {
+
+	return new WorkerPool( () => new Worker( new URL( './engine-worker.js', import.meta.url ), { type: 'module' } ), size );
+
+}
+
+function getConvertPool() {
+
+	if ( ! convertPool ) convertPool = createPool( features.concurrency );
+	return convertPool;
+
+}
+
+function getPreviewPool() {
+
+	if ( ! previewPool ) previewPool = createPool( 1 );
+	return previewPool;
+
+}
+
+function getThumbnailPool() {
+
+	if ( ! thumbnailPool ) thumbnailPool = createPool( 4 );
+	return thumbnailPool;
+
+}
+
+function getConvertFunction() {
+
+	if ( ! convertFunction ) convertFunction = createConvert( { pool: getConvertPool(), store: convertStore } );
+	return convertFunction;
+
+}
+
+function registeredInfo( path ) {
+
+	const file = getFile( path );
+	const relativePath = path.slice( path.indexOf( '/' ) + 1 );
+	const separator = relativePath.lastIndexOf( '/' );
+	return { path, size: file.size, displayDir: separator < 0 ? '' : relativePath.slice( 0, separator ) };
+
+}
+
+function downloadBlob( blob, name ) {
+
+	const url = URL.createObjectURL( blob );
+	const anchor = document.createElement( 'a' );
+	anchor.href = url;
+	anchor.download = name;
+	document.body.append( anchor );
+	anchor.click();
+	anchor.remove();
+	setTimeout( () => URL.revokeObjectURL( url ), 1000 );
+
+}
+
+function zipFileName() {
+
+	const date = new Date();
+	const pad = ( value ) => String( value ).padStart( 2, '0' );
+	const timestamp = `${ date.getFullYear() }${ pad( date.getMonth() + 1 ) }${ pad( date.getDate() ) }-${ pad( date.getHours() ) }${ pad( date.getMinutes() ) }${ pad( date.getSeconds() ) }`;
+	return `jxlpress-${ timestamp }.zip`;
+
+}
+
+function textEntryTarget( target ) {
+
+	return target instanceof Element && target.matches( TEXT_ENTRY_SELECTOR );
+
+}
+
+function imageFilesFromPaste( event ) {
+
+	const items = event.clipboardData && event.clipboardData.items ? [ ...event.clipboardData.items ] : [];
+	const itemFiles = items.filter( ( item ) => item.kind === 'file' && item.type.startsWith( 'image/' ) ).map( ( item ) => item.getAsFile() ).filter( Boolean );
+	if ( itemFiles.length > 0 ) return itemFiles;
+	return [ ...( event.clipboardData && event.clipboardData.files || [] ) ].filter( ( file ) => file.type.startsWith( 'image/' ) );
+
+}
+
+function menuCommandFor( event ) {
+
+	if ( textEntryTarget( event.target ) ) return null;
+	const commandKey = event.metaKey || event.ctrlKey;
+	if ( ! commandKey ) return null;
+	const key = event.key.toLowerCase();
+	if ( key === 'o' ) return 'add';
+	if ( key === 'a' ) return 'select-all';
+	if ( key === 'backspace' && event.shiftKey ) return 'remove-all';
+	if ( key === 'backspace' || key === 'delete' ) return 'remove-selected';
+	return null;
+
+}
+
+const api = {
+	features,
+	async appInfo() {
+
+		await restoreDirectory().catch( () => null );
+		return { name: 'JXLPress Web', version: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '' };
+
+	},
+	async checkUpdate() {
+
+		return { status: 'none' };
+
+	},
+	async openRelease() {},
+	async add() {
+
+		return new Promise( ( resolve ) => {
+
+			const input = document.createElement( 'input' );
+			input.type = 'file';
+			input.multiple = true;
+			input.accept = acceptedExtensions.join( ',' );
+			input.hidden = true;
+			document.body.append( input );
+			let settled = false;
+
+			const finish = ( paths ) => {
+
+				if ( settled ) return;
+				settled = true;
+				window.removeEventListener( 'focus', onFocus );
+				input.removeEventListener( 'change', onChange );
+				input.removeEventListener( 'cancel', onCancel );
+				input.remove();
+				resolve( paths );
+
+			};
+			const onChange = () => finish( registerFiles( [ ...input.files ] ).map( ( file ) => file.path ) );
+			const onCancel = () => finish( [] );
+			const onFocus = () => setTimeout( () => {
+
+				if ( ! settled ) finish( input.files && input.files.length ? registerFiles( [ ...input.files ] ).map( ( file ) => file.path ) : [] );
+
+			}, 0 );
+
+			input.addEventListener( 'change', onChange, { once: true } );
+			input.addEventListener( 'cancel', onCancel, { once: true } );
+			window.addEventListener( 'focus', onFocus, { once: true } );
+			input.click();
+
+		} );
+
+	},
+	async readClipboard() {
+
+		const copiedFiles = clipboardFiles;
+		clipboardFiles = [];
+		const files = copiedFiles.map( ( file ) => {
+
+			if ( file.name !== 'image.png' ) return file;
+			clipboardSerial ++;
+			return new File( [ file ], `clipboard-${ clipboardSerial }.png`, { type: file.type, lastModified: file.lastModified } );
+
+		} );
+		return { paths: registerFiles( files ).map( ( file ) => file.path ), fromClipboard: false };
+
+	},
+	async addRecent() {},
+	async editPaste() {},
+	async editSelectAll() {},
+	onMenuCommand( callback ) {
+
+		const onKeydown = ( event ) => {
+
+			const command = menuCommandFor( event );
+			if ( ! command ) return;
+			event.preventDefault();
+			callback( command );
+
+		};
+		const onPaste = ( event ) => {
+
+			clipboardFiles = imageFilesFromPaste( event );
+			if ( clipboardFiles.length > 0 ) callback( 'paste' );
+
+		};
+
+		window.addEventListener( 'keydown', onKeydown );
+		window.addEventListener( 'paste', onPaste );
+		return () => {
+
+			window.removeEventListener( 'keydown', onKeydown );
+			window.removeEventListener( 'paste', onPaste );
+
+		};
+
+	},
+	async findCjxl() {
+
+		try {
+
+			const [ cjxlResponse, djxlResponse ] = await Promise.all( [ fetch( cjxlWasmUrl ), fetch( djxlWasmUrl ) ] );
+			if ( ! cjxlResponse.ok || ! djxlResponse.ok ) return null;
+			return { path: 'cjxl.wasm', djxlPath: 'djxl.wasm' };
+
+		} catch {
+
+			return null;
+
+		}
+
+	},
+	async defaultOptions() {
+
+		return { ...DEFAULT_OPTIONS };
+
+	},
+	async expandPaths( paths ) {
+
+		return paths.map( registeredInfo );
+
+	},
+	async pathsFromDrop( files, entries ) {
+
+		return ( await filesFromDrop( files, entries ) ).map( ( file ) => file.path );
+
+	},
+	async readFile( path ) {
+
+		return new Uint8Array( await getFile( path ).arrayBuffer() );
+
+	},
+	async thumbnail( path ) {
+
+		const file = getFile( path );
+		const bytes = new Uint8Array( await file.arrayBuffer() );
+		const id = `thumbnail-${ ++ thumbnailSerial }`;
+		const response = await getThumbnailPool().run( id, { type: 'thumbnail', inputName: path, bytes, size: 160 }, [ bytes.buffer ] );
+		return response.status === 'done' ? response.dataUrl : null;
+
+	},
+	async open( kind ) {
+
+		if ( kind !== 'output' ) return [];
+		const name = await chooseDirectory();
+		return name ? [ name ] : [];
+
+	},
+	async convert( job ) {
+
+		return getConvertFunction()( job );
+
+	},
+	async preview( job ) {
+
+		const pool = getPreviewPool();
+		const request = ++ previewSerial;
+		pool.cancel( [ 'preview' ] );
+		try {
+
+			const file = getFile( job.input );
+			const bytes = new Uint8Array( await file.arrayBuffer() );
+			if ( request !== previewSerial ) return { status: 'cancelled' };
+			const response = await pool.run( 'preview', {
+				type: 'preview',
+				inputName: job.input,
+				bytes,
+				pngBytes: job.pngBytes || null,
+				options: job.options || {},
+			}, [ bytes.buffer ] );
+			if ( response.status !== 'done' ) return response.status === 'cancelled' ? { status: 'cancelled' } : response;
+			return {
+				status: 'done',
+				inputSize: file.size,
+				outputSize: response.jxlSize,
+				elapsed: response.elapsed,
+				command: response.command,
+				pngBytes: response.pngBytes,
+			};
+
+		} catch ( error ) {
+
+			return { status: 'error', message: error && error.message ? error.message : String( error ) };
+
+		}
+
+	},
+	async cancel( ids ) {
+
+		for ( const pool of [ convertPool, previewPool, thumbnailPool ] ) if ( pool ) pool.cancel( ids );
+
+	},
+	async discard( ids ) {
+
+		discard( ids );
+
+	},
+	async reveal( output ) {
+
+		download( output );
+
+	},
+	async saveZip( ids ) {
+
+		const entries = zipEntries( ids );
+		if ( entries.length === 0 ) return;
+		downloadBlob( createZip( entries ), zipFileName() );
+
+	},
+	async cpus() {
+
+		return navigator.hardwareConcurrency;
+
+	},
+	async desktopPath() {
+
+		return '';
+
+	},
+	platform: 'web',
+};
+
+window.api = api;
