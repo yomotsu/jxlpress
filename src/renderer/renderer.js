@@ -109,6 +109,8 @@ let lastNonzeroDistance = null;
 let cjxlInfo = null;
 let cpuCount = 2;
 let convertRunning = false;
+let spinnerProgress = -1;
+let spinnerTimer = null;
 let activeIds = new Set();
 let cancelRequested = false;
 let previewItem = null;
@@ -484,9 +486,36 @@ function updateSummary() {
 		ratio,
 	} );
 	elements.progressBar.style.width = `${ all.length ? terminal.length / all.length * 100 : 0 }%`;
-	// Until the first file finishes the bar stays at 0%, so show that work is under way.
-	elements.progressSpinner.hidden = ! ( convertRunning && terminal.length === 0 );
+	updateProgressSpinner( terminal.length );
 	updateSaveZipButton();
+
+}
+
+// The bar only moves when a file finishes, so show a spinner while it sits at 0% or has not
+// moved for a while, to make clear that the conversion is still running.
+const SPINNER_IDLE_MS = 2000;
+
+function updateProgressSpinner( finishedCount ) {
+
+	if ( ! convertRunning ) {
+
+		clearTimeout( spinnerTimer );
+		spinnerTimer = null;
+		spinnerProgress = -1;
+		elements.progressSpinner.hidden = true;
+		return;
+
+	}
+
+	if ( finishedCount === spinnerProgress ) return;
+	spinnerProgress = finishedCount;
+	clearTimeout( spinnerTimer );
+	elements.progressSpinner.hidden = finishedCount > 0;
+	spinnerTimer = setTimeout( () => {
+
+		if ( convertRunning ) elements.progressSpinner.hidden = false;
+
+	}, SPINNER_IDLE_MS );
 
 }
 
