@@ -6,14 +6,15 @@ self.addEventListener( 'fetch', ( event ) => {
 	if ( new URL( request.url ).origin !== self.location.origin ) return;
 	if ( request.cache === 'only-if-cached' && request.mode !== 'same-origin' ) return;
 
-	event.respondWith( fetch( request ).then( ( response ) => {
+	event.respondWith( fetch( request ).then( async ( response ) => {
 
 		if ( response.status === 0 ) return response;
 		const headers = new Headers( response.headers );
 		headers.set( 'Cross-Origin-Opener-Policy', 'same-origin' );
 		headers.set( 'Cross-Origin-Embedder-Policy', 'require-corp' );
 		headers.set( 'Cross-Origin-Resource-Policy', 'same-origin' );
-		return new Response( response.body, { status: response.status, statusText: response.statusText, headers } );
+		// A buffered body, not a stream: WebKit does not start module workers whose script arrives as a stream here.
+		return new Response( await response.arrayBuffer(), { status: response.status, statusText: response.statusText, headers } );
 
 	} ) );
 

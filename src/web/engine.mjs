@@ -56,9 +56,23 @@ export function createEngine( tools ) {
 				rejectInstantiate = reject;
 
 			} );
+			let rejectAbort;
+			const abortFailure = new Promise( ( resolve, reject ) => {
+
+				rejectAbort = reject;
+
+			} );
 			const factoryOptions = {
+				...tool.factoryOptions,
 				print: ( line ) => output.push( String( line ) ),
 				printErr: ( line ) => output.push( String( line ) ),
+				onAbort: ( reason ) => {
+
+					const error = new Error( `Aborted(${ reason })` );
+					error.workerFatal = true;
+					rejectAbort( error );
+
+				},
 			};
 			if ( compiledModule ) factoryOptions.instantiateWasm = ( imports, receiveInstance ) => {
 
@@ -72,7 +86,7 @@ export function createEngine( tools ) {
 
 			};
 			const factoryPromise = tool.factory( factoryOptions );
-			const module = await Promise.race( [ factoryPromise, instantiateFailure ] );
+			const module = await Promise.race( [ factoryPromise, instantiateFailure, abortFailure ] );
 
 			const FS = module.FS;
 			try {
@@ -106,8 +120,10 @@ export function createEngine( tools ) {
 
 				} else {
 
-					if ( error && typeof error === 'object' ) error.output = output.join( '\n' );
-					throw error;
+					const fatalError = error && typeof error === 'object' ? error : new Error( String( error ) );
+					fatalError.output = output.join( '\n' );
+					fatalError.workerFatal = true;
+					throw fatalError;
 
 				}
 

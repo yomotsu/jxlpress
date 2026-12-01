@@ -10,3 +10,9 @@ export function threadPlan( cores, isolated ) {
 	return { concurrency, threads };
 
 }
+
+export function usesThreadedEngine( threads, isolated ) {
+
+	return isolated && Math.max( 0, Math.floor( Number( threads ) || 0 ) ) > 0;
+
+}

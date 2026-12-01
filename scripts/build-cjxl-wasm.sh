@@ -146,6 +146,8 @@ cp "$build_mt_dir/tools/cjxl.js" "$mt_out_dir/cjxl.js"
 cp "$build_mt_dir/tools/cjxl.wasm" "$mt_out_dir/cjxl.wasm"
 cp "$build_mt_dir/tools/djxl.js" "$mt_out_dir/djxl.js"
 cp "$build_mt_dir/tools/djxl.wasm" "$mt_out_dir/djxl.wasm"
+node "$project_dir/scripts/patch-pthread-worker-url.mjs" "$mt_out_dir/cjxl.js" cjxl
+node "$project_dir/scripts/patch-pthread-worker-url.mjs" "$mt_out_dir/djxl.js" djxl
 cat > "$mt_out_dir/package.json" <<'EOF'
 {"type":"module"}
 EOF

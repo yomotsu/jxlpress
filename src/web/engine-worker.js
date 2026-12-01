@@ -5,6 +5,7 @@ import djxlWasmUrl from '../../vendor/cjxl/wasm/djxl.wasm?url';
 import { createEngine } from './engine.mjs';
 import { handleMessage } from './engine-jobs.mjs';
 import { setLocale, t } from '../shared/i18n.mjs';
+import { usesThreadedEngine } from './thread-plan.mjs';
 
 function createSingleThreadEngine() {
 
@@ -21,33 +22,62 @@ function createSingleThreadEngine() {
 
 }
 
+// WebKit may send a nested worker's script request past the page's service worker, so it arrives
+// without COEP and is blocked. A blob worker inherits this worker's policy, so the pthread workers
+// run the glue from a blob made of its source (fetched as data, which COEP does not block).
+async function pthreadWorkerUrl( scriptUrl ) {
+
+	const response = await fetch( scriptUrl );
+	if ( ! response.ok ) throw new Error( `HTTP ${ response.status }` );
+	return URL.createObjectURL( new Blob( [ await response.text() ], { type: 'text/javascript' } ) );
+
+}
+
 async function createThreadedEngine( baseUrl ) {
 
 	const cjxlUrl = new URL( 'wasm-mt/cjxl.js', baseUrl ).href;
 	const djxlUrl = new URL( 'wasm-mt/djxl.js', baseUrl ).href;
-	const [ { default: createThreadedCjxl }, { default: createThreadedDjxl } ] = await Promise.all( [
+	const [ { default: createThreadedCjxl }, { default: createThreadedDjxl }, cjxlWorkerUrl, djxlWorkerUrl ] = await Promise.all( [
 		import( /* @vite-ignore */ cjxlUrl ),
 		import( /* @vite-ignore */ djxlUrl ),
+		pthreadWorkerUrl( cjxlUrl ),
+		pthreadWorkerUrl( djxlUrl ),
 	] );
 	return createEngine( {
-		cjxl: { factory: createThreadedCjxl },
-		djxl: { factory: createThreadedDjxl },
+		cjxl: { factory: createThreadedCjxl, factoryOptions: { pthreadWorkerUrl: cjxlWorkerUrl } },
+		djxl: { factory: createThreadedDjxl, factoryOptions: { pthreadWorkerUrl: djxlWorkerUrl } },
 	} );
 
 }
 
-let enginePromise = null;
+let singleThreadEnginePromise = null;
+let threadedEnginePromise = null;
 
-function getEngine( baseUrl ) {
+function getEngine( baseUrl, threaded ) {
 
-	if ( ! enginePromise ) {
-		enginePromise = ( self.crossOriginIsolated ? createThreadedEngine( baseUrl ) : Promise.resolve( createSingleThreadEngine() ) ).catch( ( error ) => {
-			enginePromise = null;
-			throw error;
-		} );
+	if ( threaded ) {
+
+		if ( ! threadedEnginePromise ) {
+
+			threadedEnginePromise = createThreadedEngine( baseUrl ).catch( () => {
+
+				threadedEnginePromise = null;
+				throw new Error( t( 'error.engineStopped' ) );
+
+			} );
+
+		}
+
+		return threadedEnginePromise;
 	}
 
-	return enginePromise;
+	if ( ! singleThreadEnginePromise ) {
+
+		singleThreadEnginePromise = Promise.resolve( createSingleThreadEngine() );
+
+	}
+
+	return singleThreadEnginePromise;
 
 }
 
@@ -72,17 +102,28 @@ self.onmessage = async ( event ) => {
 	try {
 
 		let response;
+		let closeWorkerAfterResponse = false;
+		const threadedRequest = usesThreadedEngine( incomingMessage?.threads, self.crossOriginIsolated === true );
 		try {
 
-			const threads = self.crossOriginIsolated ? incomingMessage?.threads ?? 0 : 0;
+			const threads = threadedRequest ? incomingMessage?.threads ?? 0 : 0;
 			const message = { ...incomingMessage, threads };
-			response = await handleMessage( message, await getEngine( message.baseUrl ) );
+			response = await handleMessage( message, await getEngine( message.baseUrl, threadedRequest ) );
+			closeWorkerAfterResponse = threadedRequest && response.workerFatal === true;
+			if ( response.workerFatal ) {
+
+				response = { ...response };
+				delete response.workerFatal;
+
+			}
 
 		} catch ( error ) {
 
 			response = errorResponse( error );
+			closeWorkerAfterResponse = threadedRequest && error && error.workerFatal === true;
 
 		}
+		if ( closeWorkerAfterResponse ) response = { ...response, closeWorker: true };
 
 		const transfer = [];
 		if ( response.bytes instanceof Uint8Array ) transfer.push( response.bytes.buffer );
@@ -104,6 +145,7 @@ self.onmessage = async ( event ) => {
 			}
 
 		}
+		if ( closeWorkerAfterResponse ) self.close();
 
 	} catch ( error ) {
 

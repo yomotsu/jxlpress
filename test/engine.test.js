@@ -173,3 +173,62 @@ test( 'runTool passes threads to --num_threads', async () => {
 	assert.deepStrictEqual( actualArgs, [ 'input.png', 'output.jxl', '--num_threads=4' ] );
 
 } );
+
+test( 'factory abort rejects a pending runTool', async () => {
+
+	const engine = createEngine( {
+		cjxl: {
+			factory: ( { onAbort } ) => {
+
+				onAbort( 'pthread worker failed' );
+				return new Promise( () => {} );
+
+			},
+		},
+	} );
+	const result = await Promise.race( [
+		engine.runTool( 'cjxl', [], new Map(), [] ).then( () => null, ( error ) => error ),
+		new Promise( ( resolve ) => setTimeout( () => resolve( null ), 100 ) ),
+	] );
+
+	assert.ok( result instanceof Error );
+	assert.match( result.message, /pthread worker failed/ );
+	assert.strictEqual( result.workerFatal, true );
+
+} );
+
+test( 'runTool marks callMain exceptions as fatal', async () => {
+
+	const fatalError = new Error( 'Aborted(OOM)' );
+	const filesystem = {
+		mkdir() {},
+		chdir() {},
+		writeFile() {},
+		analyzePath() {
+
+			return { exists: false };
+
+		},
+	};
+	const engine = createEngine( {
+		cjxl: {
+			factory: async () => ( {
+				FS: filesystem,
+				callMain() {
+
+					throw fatalError;
+
+				},
+			} ),
+		},
+	} );
+
+	await assert.rejects( engine.runTool( 'cjxl', [], new Map(), [] ), ( error ) => {
+
+		assert.strictEqual( error, fatalError );
+		assert.strictEqual( error.workerFatal, true );
+		return true;
+
+	} );
+
+} );

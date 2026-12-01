@@ -46,7 +46,7 @@ setLocale( webLocale( location.search, navigator.languages ) );
 
 const TEXT_ENTRY_SELECTOR = 'textarea, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button])';
 const threadSettings = threadPlan( navigator.hardwareConcurrency, globalThis.crossOriginIsolated === true );
-// The page base works in Vite dev and for relative GitHub Pages deployments.
+// In dev, Vite serves the renderer root at '/', so document.baseURI resolves there. In builds, base: './' keeps it relative to the deployed page, including GitHub Pages subpaths.
 const workerBaseUrl = new URL( './', document.baseURI ).href;
 const features = {
 	outputModes: [ 'download' ],

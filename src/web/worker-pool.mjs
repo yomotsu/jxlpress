@@ -82,7 +82,19 @@ export class WorkerPool {
 			message: ( event ) => {
 
 				if ( slot.worker !== worker || ! slot.job ) return;
-				this.finishJob( slot, slot.job, event.data );
+				const response = event.data;
+				if ( response && response.closeWorker === true ) {
+
+					const { closeWorker, ...jobResponse } = response;
+					this.finishJob( slot, slot.job, jobResponse );
+					this.removeWorker( slot );
+					this.replaceWorker( slot );
+					this.pump();
+					return;
+
+				}
+
+				this.finishJob( slot, slot.job, response );
 				this.pump();
 
 			},

@@ -149,3 +149,35 @@ test( 'falls back when service workers are unavailable', async () => {
 	}
 
 } );
+
+test( 'falls back when the service worker never becomes ready', async () => {
+
+	const storage = createStorage();
+	let reloadCalls = 0;
+	const result = await Promise.race( [
+		ensureIsolation( {
+			isolated: false,
+			serviceWorker: {
+				register() {
+
+					return new Promise( () => {} );
+
+				},
+			},
+			storage,
+			reload() {
+
+				reloadCalls ++;
+
+			},
+			scriptUrl: '/coi-sw.js',
+			timeoutMs: 10,
+		} ),
+		new Promise( ( resolve ) => setTimeout( () => resolve( 'timed out' ), 100 ) ),
+	] );
+
+	assert.strictEqual( result, 'unavailable' );
+	assert.strictEqual( reloadCalls, 0 );
+	assert.strictEqual( storage.getItem( RELOAD_KEY ), null );
+
+} );

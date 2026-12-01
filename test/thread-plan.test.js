@@ -2,7 +2,7 @@
 
 const test = require( 'node:test' );
 const assert = require( 'node:assert' );
-const { threadPlan } = require( '../src/web/thread-plan.mjs' );
+const { threadPlan, usesThreadedEngine } = require( '../src/web/thread-plan.mjs' );
 
 test( 'threadPlan( 8, false )', () => {
 	assert.deepStrictEqual( threadPlan( 8, false ), { concurrency: 4, threads: 0 } );
@@ -21,4 +21,12 @@ test( 'threadPlan on small machines', () => {
 	assert.deepStrictEqual( threadPlan( 2, true ), { concurrency: 1, threads: 2 } );
 	assert.deepStrictEqual( threadPlan( 1, false ), { concurrency: 1, threads: 0 } );
 	assert.deepStrictEqual( threadPlan( undefined, true ), { concurrency: 1, threads: 2 } );
+} );
+
+test( 'uses the single-thread engine when no threads are requested', () => {
+
+	assert.strictEqual( usesThreadedEngine( 0, true ), false );
+	assert.strictEqual( usesThreadedEngine( 4, true ), true );
+	assert.strictEqual( usesThreadedEngine( 4, false ), false );
+
 } );

@@ -12,7 +12,7 @@ function clearReloadMark( storage ) {
 
 }
 
-export async function ensureIsolation( { isolated, serviceWorker, storage, reload, scriptUrl } ) {
+export async function ensureIsolation( { isolated, serviceWorker, storage, reload, scriptUrl, timeoutMs = 3000 } ) {
 
 	if ( isolated ) {
 
@@ -28,6 +28,7 @@ export async function ensureIsolation( { isolated, serviceWorker, storage, reloa
 
 	}
 
+	let timeoutId = null;
 	try {
 
 		if ( storage.getItem( RELOAD_KEY ) !== null ) {
@@ -37,14 +38,29 @@ export async function ensureIsolation( { isolated, serviceWorker, storage, reloa
 
 		}
 
-		await serviceWorker.register( scriptUrl );
-		await serviceWorker.ready;
+		const ready = await Promise.race( [
+			Promise.resolve().then( () => serviceWorker.register( scriptUrl ) ).then( () => serviceWorker.ready ).then( () => true ),
+			new Promise( ( resolve ) => {
+
+				timeoutId = setTimeout( () => resolve( false ), timeoutMs );
+
+			} ),
+		] );
+		if ( timeoutId !== null ) clearTimeout( timeoutId );
+		if ( ! ready ) {
+
+			clearReloadMark( storage );
+			return 'unavailable';
+
+		}
+
 		storage.setItem( RELOAD_KEY, '1' );
 		reload();
 		return 'reloading';
 
 	} catch {
 
+		if ( timeoutId !== null ) clearTimeout( timeoutId );
 		clearReloadMark( storage );
 		return 'unavailable';
 

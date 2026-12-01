@@ -29,6 +29,7 @@ class FakeWorker extends EventTarget {
 
 	respond( data ) {
 
+		if ( data && data.closeWorker ) this.closed = true;
 		const event = new Event( 'message' );
 		Object.defineProperty( event, 'data', { value: data } );
 		this.dispatchEvent( event );
@@ -138,6 +139,24 @@ test( 'worker crash marks job error and replaces worker', async () => {
 		setLocale( originalLocale );
 
 	}
+
+} );
+
+test( 'closed worker is replaced after its response', async () => {
+
+	const { pool, workers } = makePool( 1 );
+	const failed = pool.run( 'failed', { type: 'convert', id: 'failed' } );
+	workers[ 0 ].respond( { status: 'error', message: 'Engine stopped.', closeWorker: true } );
+
+	assert.deepStrictEqual( await failed, { status: 'error', message: 'Engine stopped.' } );
+	assert.strictEqual( workers[ 0 ].closed, true );
+	assert.strictEqual( workers[ 0 ].terminateCount, 1 );
+	assert.strictEqual( workers.length, 2 );
+
+	const next = pool.run( 'next', { type: 'convert', id: 'next' } );
+	assert.deepStrictEqual( workers[ 1 ].messages, [ { type: 'convert', id: 'next' } ] );
+	workers[ 1 ].respond( { status: 'done', id: 'next' } );
+	assert.deepStrictEqual( await next, { status: 'done', id: 'next' } );
 
 } );
 
