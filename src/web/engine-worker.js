@@ -6,6 +6,25 @@ import { createEngine } from './engine.mjs';
 import { handleMessage } from './engine-jobs.mjs';
 import { setLocale, t } from '../shared/i18n.mjs';
 import { usesThreadedEngine } from './thread-plan.mjs';
+import { runWithThreadFallback } from './thread-fallback.mjs';
+
+const appVersion = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
+
+function versionedUrl( url ) {
+
+	const result = new URL( url );
+	if ( appVersion ) result.searchParams.set( 'v', appVersion );
+	return result.href;
+
+}
+
+function locateVersionedFile( glueUrl, path, prefix ) {
+
+	const result = new URL( path, prefix || new URL( './', glueUrl ) );
+	if ( result.pathname.endsWith( '.wasm' ) && appVersion ) result.searchParams.set( 'v', appVersion );
+	return result.href;
+
+}
 
 function createSingleThreadEngine() {
 
@@ -24,7 +43,8 @@ function createSingleThreadEngine() {
 
 // WebKit may send a nested worker's script request past the page's service worker, so it arrives
 // without COEP and is blocked. A blob worker inherits this worker's policy, so the pthread workers
-// run the glue from a blob made of its source (fetched as data, which COEP does not block).
+// run the glue from a blob made of its source (fetched as data, which COEP does not block). The
+// cache version applies to the fetched glue and its WASM URL; the pthread worker remains a blob URL.
 async function pthreadWorkerUrl( scriptUrl ) {
 
 	const response = await fetch( scriptUrl );
@@ -35,8 +55,8 @@ async function pthreadWorkerUrl( scriptUrl ) {
 
 async function createThreadedEngine( baseUrl ) {
 
-	const cjxlUrl = new URL( 'wasm-mt/cjxl.js', baseUrl ).href;
-	const djxlUrl = new URL( 'wasm-mt/djxl.js', baseUrl ).href;
+	const cjxlUrl = versionedUrl( new URL( 'wasm-mt/cjxl.js', baseUrl ).href );
+	const djxlUrl = versionedUrl( new URL( 'wasm-mt/djxl.js', baseUrl ).href );
 	const [ { default: createThreadedCjxl }, { default: createThreadedDjxl }, cjxlWorkerUrl, djxlWorkerUrl ] = await Promise.all( [
 		import( /* @vite-ignore */ cjxlUrl ),
 		import( /* @vite-ignore */ djxlUrl ),
@@ -44,8 +64,20 @@ async function createThreadedEngine( baseUrl ) {
 		pthreadWorkerUrl( djxlUrl ),
 	] );
 	return createEngine( {
-		cjxl: { factory: createThreadedCjxl, factoryOptions: { pthreadWorkerUrl: cjxlWorkerUrl } },
-		djxl: { factory: createThreadedDjxl, factoryOptions: { pthreadWorkerUrl: djxlWorkerUrl } },
+		cjxl: {
+			factory: createThreadedCjxl,
+			factoryOptions: {
+				pthreadWorkerUrl: cjxlWorkerUrl,
+				locateFile: ( path, prefix ) => locateVersionedFile( cjxlUrl, path, prefix ),
+			},
+		},
+		djxl: {
+			factory: createThreadedDjxl,
+			factoryOptions: {
+				pthreadWorkerUrl: djxlWorkerUrl,
+				locateFile: ( path, prefix ) => locateVersionedFile( djxlUrl, path, prefix ),
+			},
+		},
 	} );
 
 }
@@ -109,7 +141,7 @@ self.onmessage = async ( event ) => {
 
 			const threads = threadedRequest ? incomingMessage?.threads ?? 0 : 0;
 			const message = { ...incomingMessage, threads };
-			response = await handleMessage( message, await getEngine( message.baseUrl, threadedRequest ) );
+			response = await runWithThreadFallback( message, threadedRequest, getEngine, handleMessage );
 			closeWorkerAfterResponse = threadedRequest && response.workerFatal === true;
 			if ( response.workerFatal ) {
 
@@ -121,6 +153,7 @@ self.onmessage = async ( event ) => {
 		} catch ( error ) {
 
 			response = errorResponse( error );
+			if ( error && error.threadsUnavailable ) response.threadsUnavailable = true;
 			closeWorkerAfterResponse = threadedRequest && error && error.workerFatal === true;
 
 		}

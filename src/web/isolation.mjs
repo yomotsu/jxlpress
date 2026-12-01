@@ -1,3 +1,5 @@
+'use strict';
+
 const RELOAD_KEY = 'jxlpress-coi-reloaded';
 
 function clearReloadMark( storage ) {
@@ -21,9 +23,8 @@ export async function ensureIsolation( { isolated, serviceWorker, storage, reloa
 
 	}
 
-	if ( ! serviceWorker || ! storage ) {
+	if ( ! storage ) {
 
-		clearReloadMark( storage );
 		return 'unavailable';
 
 	}
@@ -33,10 +34,10 @@ export async function ensureIsolation( { isolated, serviceWorker, storage, reloa
 
 		if ( storage.getItem( RELOAD_KEY ) !== null ) {
 
-			clearReloadMark( storage );
 			return 'unavailable';
 
 		}
+		if ( ! serviceWorker ) return 'unavailable';
 
 		const ready = await Promise.race( [
 			Promise.resolve().then( () => serviceWorker.register( scriptUrl ) ).then( () => serviceWorker.ready ).then( () => true ),

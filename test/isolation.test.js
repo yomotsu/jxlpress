@@ -112,7 +112,7 @@ test( 'does not reload twice', async () => {
 	assert.strictEqual( result, 'unavailable' );
 	assert.strictEqual( registerCalls, 0 );
 	assert.strictEqual( reloadCalls, 0 );
-	assert.strictEqual( storage.getItem( RELOAD_KEY ), null );
+	assert.strictEqual( storage.getItem( RELOAD_KEY ), '1' );
 
 } );
 

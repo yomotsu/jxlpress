@@ -2,6 +2,14 @@
 
 import { t } from '../shared/i18n.mjs';
 
+function beforeRunError( error ) {
+
+	const failure = error && typeof error === 'object' ? error : new Error( String( error ) );
+	failure.beforeRun = true;
+	return failure;
+
+}
+
 export function threadArgs( args, threads = 0 ) {
 
 	const result = [];
@@ -50,7 +58,19 @@ export function createEngine( tools ) {
 
 			}
 
-			if ( tool.loadModule ) compiledModule = await modulePromises.get( name );
+			if ( tool.loadModule ) {
+
+				try {
+
+					compiledModule = await modulePromises.get( name );
+
+				} catch ( error ) {
+
+					throw beforeRunError( error );
+
+				}
+
+			}
 			const output = [];
 			let rejectInstantiate;
 			const instantiateFailure = new Promise( ( resolve, reject ) => {
@@ -87,7 +107,7 @@ export function createEngine( tools ) {
 				return {};
 
 			};
-			const factoryPromise = tool.factory( factoryOptions );
+			const factoryPromise = Promise.resolve().then( () => tool.factory( factoryOptions ) );
 			const factoryTimeoutMs = tool.factoryTimeoutMs ?? ( tool.factoryOptions?.pthreadWorkerUrl ? 30_000 : 0 );
 			let factoryTimeoutId = null;
 			const factoryPromises = [ factoryPromise, instantiateFailure, abortFailure ];
@@ -108,27 +128,40 @@ export function createEngine( tools ) {
 
 				module = await Promise.race( factoryPromises );
 
+			} catch ( error ) {
+
+				throw beforeRunError( error );
+
 			} finally {
 
 				if ( factoryTimeoutId !== null ) clearTimeout( factoryTimeoutId );
 
 			}
 
-			const FS = module.FS;
+			let FS;
 			try {
 
-				FS.mkdir( '/work' );
+				FS = module.FS;
+				try {
+
+					FS.mkdir( '/work' );
+
+				} catch ( error ) {
+
+					if ( error.code !== 'EEXIST' ) throw error;
+
+				}
+
+				FS.chdir( '/work' );
+				for ( const [ fileName, bytes ] of files ) {
+
+					FS.writeFile( fileName, bytes );
+
+				}
 
 			} catch ( error ) {
 
-				if ( error.code !== 'EEXIST' ) throw error;
-
-			}
-
-			FS.chdir( '/work' );
-			for ( const [ fileName, bytes ] of files ) {
-
-				FS.writeFile( fileName, bytes );
+				throw beforeRunError( error );
 
 			}
 

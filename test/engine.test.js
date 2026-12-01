@@ -101,6 +101,7 @@ test( 'instantiate memory failure returns an error response', async () => {
 
 		assert.strictEqual( response.status, 'error' );
 		assert.strictEqual( response.message, 'Not enough memory to convert this image. Try the desktop app for large images.' );
+		assert.strictEqual( response.beforeRun, true );
 
 	} finally {
 
@@ -194,6 +195,7 @@ test( 'factory abort rejects a pending runTool', async () => {
 	assert.ok( result instanceof Error );
 	assert.match( result.message, /pthread worker failed/ );
 	assert.strictEqual( result.workerFatal, true );
+	assert.strictEqual( result.beforeRun, true );
 
 } );
 
@@ -210,6 +212,7 @@ test( 'factory timeout rejects a pending threaded runTool as fatal', async () =>
 
 		assert.strictEqual( error.message, 'The engine stopped.' );
 		assert.strictEqual( error.workerFatal, true );
+		assert.strictEqual( error.beforeRun, true );
 		return true;
 
 	} );
@@ -246,6 +249,7 @@ test( 'runTool marks callMain exceptions as fatal', async () => {
 
 		assert.strictEqual( error, fatalError );
 		assert.strictEqual( error.workerFatal, true );
+		assert.strictEqual( error.beforeRun, undefined );
 		return true;
 
 	} );

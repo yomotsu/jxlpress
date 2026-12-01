@@ -19,6 +19,15 @@ try {
 
 }
 
+window.addEventListener( 'jxlpress:threads-unavailable', () => {
+
+	const speedNotice = document.querySelector( '#web-notice-speed' );
+	if ( ! speedNotice ) return;
+	speedNotice.dataset.i18n = features.desktopSpeedKey;
+	speedNotice.textContent = t( features.desktopSpeedKey );
+
+} );
+
 const STORAGE_KEY = 'jxlpress-settings';
 const DECODED_EXTENSIONS = [ '.webp', '.avif', '.bmp', '.ico' ];
 const ORIGINAL_PREVIEW_EXTENSIONS = [ '.ppm', '.pnm', '.pfm', '.pam', '.pgx', '.exr', '.jxl', '.heic', '.heif' ];

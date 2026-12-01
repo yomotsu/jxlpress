@@ -217,6 +217,7 @@ export async function handleMessage( message, engine ) {
 			message: errorMessage( error ),
 			log: error && error.output ? error.output : '',
 			command: error && error.command ? error.command : '',
+			...( error && error.beforeRun ? { beforeRun: true } : {} ),
 			...( error && error.workerFatal ? { workerFatal: true } : {} ),
 		};
 

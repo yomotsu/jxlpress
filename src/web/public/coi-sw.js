@@ -1,3 +1,5 @@
+'use strict';
+
 const BODYLESS_STATUSES = new Set( [ 101, 103, 204, 205, 304 ] );
 
 self.addEventListener( 'install', () => self.skipWaiting() );

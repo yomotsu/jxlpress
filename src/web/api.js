@@ -32,8 +32,10 @@ try {
 	// Service workers may be unavailable in the current context.
 }
 
-const isolationStatus = await ensureIsolation( {
-	isolated: globalThis.crossOriginIsolated === true,
+const isDevelopment = import.meta.env.DEV;
+const isolated = ! isDevelopment && globalThis.crossOriginIsolated === true;
+const isolationStatus = isDevelopment ? 'unavailable' : await ensureIsolation( {
+	isolated,
 	serviceWorker,
 	storage: isolationStorage,
 	reload: () => location.reload(),
@@ -45,7 +47,7 @@ if ( isolationStatus === 'reloading' ) await new Promise( () => {} );
 setLocale( webLocale( location.search, navigator.languages ) );
 
 const TEXT_ENTRY_SELECTOR = 'textarea, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button])';
-const threadSettings = threadPlan( navigator.hardwareConcurrency, globalThis.crossOriginIsolated === true );
+let threadSettings = threadPlan( navigator.hardwareConcurrency, isolated );
 // In dev, Vite serves the renderer root at '/', so document.baseURI resolves there. In builds, base: './' keeps it relative to the deployed page, including GitHub Pages subpaths.
 const workerBaseUrl = new URL( './', document.baseURI ).href;
 const features = {
@@ -60,8 +62,18 @@ const features = {
 	concurrency: threadSettings.concurrency,
 	dropEntries: true,
 	emptySubtitleKey: 'empty.subtitleWeb',
-	desktopSpeedKey: globalThis.crossOriginIsolated === true ? 'webNotice.desktopSpeedThreaded' : 'webNotice.desktopSpeed',
+	desktopSpeedKey: threadSettings.threads > 0 ? 'webNotice.desktopSpeedThreaded' : 'webNotice.desktopSpeed',
 };
+
+function useSingleThreadEngine() {
+
+	if ( threadSettings.threads === 0 ) return;
+	threadSettings = threadPlan( navigator.hardwareConcurrency, false );
+	features.desktopSpeedKey = 'webNotice.desktopSpeed';
+	window.dispatchEvent( new Event( 'jxlpress:threads-unavailable' ) );
+
+}
+
 const acceptedExtensions = WEB_EXTENSIONS;
 const convertStore = { storeResult };
 let convertPool = null;
@@ -108,7 +120,14 @@ function getConvertFunction() {
 		const pool = getConvertPool();
 		const requestPool = {
 			run( id, message, transfer ) {
-				return pool.run( id, { ...message, threads: threadSettings.threads, baseUrl: workerBaseUrl }, transfer );
+
+				return pool.run( id, { ...message, threads: threadSettings.threads, baseUrl: workerBaseUrl }, transfer ).then( ( response ) => {
+
+					if ( response && response.threadsUnavailable ) useSingleThreadEngine();
+					return response;
+
+				} );
+
 			},
 		};
 		convertFunction = createConvert( { pool: requestPool, store: convertStore } );
@@ -367,6 +386,7 @@ const api = {
 				threads: threadSettings.threads,
 				baseUrl: workerBaseUrl,
 			}, [ bytes.buffer ] );
+			if ( response && response.threadsUnavailable ) useSingleThreadEngine();
 			if ( response.status !== 'done' ) return response.status === 'cancelled' ? { status: 'cancelled' } : response;
 			return {
 				status: 'done',
