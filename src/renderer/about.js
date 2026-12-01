@@ -1,5 +1,12 @@
 'use strict';
 
+import { getLocale, setLocale, t } from '../shared/i18n.mjs';
+import { applyTranslations } from './i18n-dom.mjs';
+
+setLocale( window.api.locale );
+document.documentElement.lang = getLocale();
+applyTranslations( document );
+
 const elements = {
 	version: document.querySelector( '#version' ),
 	openLicenses: document.querySelector( '#open-licenses' ),
@@ -8,7 +15,7 @@ const elements = {
 
 window.api.appInfo().then( ( appInfo ) => {
 
-	elements.version.textContent = `バージョン ${ appInfo.version }`;
+	elements.version.textContent = t( 'about.versionValue', { version: appInfo.version } );
 
 } );
 

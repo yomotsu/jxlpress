@@ -1,18 +1,24 @@
 'use strict';
 
+import { getLocale, setLocale, t } from '../shared/i18n.mjs';
+import { applyTranslations } from './i18n-dom.mjs';
 import { normalizeOutputMode } from './settings-normalize.mjs';
+
+setLocale( window.api.locale );
+document.documentElement.lang = getLocale();
+applyTranslations( document );
 
 const STORAGE_KEY = 'jxlpress-settings';
 const DECODED_EXTENSIONS = [ '.webp', '.avif', '.bmp', '.ico' ];
 const ORIGINAL_PREVIEW_EXTENSIONS = [ '.ppm', '.pnm', '.pfm', '.pam', '.pgx', '.exr', '.jxl', '.heic', '.heif' ];
 const EFFORT_NAMES = [ '', 'lightning', 'thunder', 'falcon', 'cheetah', 'hare', 'wombat', 'squirrel', 'kitten', 'tortoise', 'glacier' ];
 const STATUS_LABELS = {
-	waiting: '待機',
-	running: '変換中',
-	done: '完了',
-	skipped: 'スキップ',
-	error: 'エラー',
-	cancelled: '中止',
+	waiting: 'status.waiting',
+	running: 'status.running',
+	done: 'status.done',
+	skipped: 'status.skipped',
+	error: 'status.error',
+	cancelled: 'status.cancelled',
 };
 
 const optionControls = [ ...document.querySelectorAll( '[data-option]' ) ];
@@ -202,11 +208,11 @@ function updateOptionVisibility() {
 	elements.jpegNotice.hidden = jpegCount === 0;
 	if ( jpegOnly ) {
 
-		elements.jpegNotice.textContent = 'JPEG はロスレス再圧縮されるため Distance / Effort は使いません';
+		elements.jpegNotice.textContent = t( 'notice.jpegOnly' );
 
 	} else if ( jpegCount > 0 ) {
 
-		elements.jpegNotice.textContent = 'JPEG は自動でロスレス再圧縮されます（Distance / Effort は JPEG 以外に適用）';
+		elements.jpegNotice.textContent = t( 'notice.jpegMixed' );
 
 	}
 
@@ -322,7 +328,7 @@ function renderSettings( skipControl = null ) {
 	elements.outputModeSelector.hidden = features.outputModes.length === 1;
 
 	// .path uses direction: rtl to ellipsize the start; LRM marks keep the slashes in place.
-	elements.outputDir.textContent = settings.outputDir ? `\u200E${ settings.outputDir }\u200E` : '未選択';
+	elements.outputDir.textContent = settings.outputDir ? `\u200E${ settings.outputDir }\u200E` : t( 'output.none' );
 	elements.outputDir.title = settings.outputDir || '';
 	elements.outputModeRow.hidden = features.outputModes.length === 1 || settings.outputMode !== 'folder';
 
@@ -395,7 +401,7 @@ function updateSelectionUI() {
 	elements.selectAll.checked = items.length > 0 && checkedCount === items.length;
 	elements.selectAll.indeterminate = checkedCount > 0 && checkedCount < items.length;
 	elements.selectAll.disabled = items.length === 0;
-	elements.convert.textContent = checkedCount > 0 ? `変換（${ checkedCount }）` : '変換';
+	elements.convert.textContent = checkedCount > 0 ? t( 'convert.count', { count: checkedCount } ) : t( 'convert.button' );
 	elements.convert.disabled = ! cjxlInfo || checkedCount === 0 || convertRunning;
 
 }
@@ -439,7 +445,13 @@ function updateSummary() {
 	const outputSize = done.reduce( ( total, item ) => total + ( item.outputSize || 0 ), 0 );
 	const ratio = inputSize > 0 ? ` (${ Math.round( outputSize / inputSize * 100 ) }%)` : '';
 
-	elements.summary.textContent = all.length === 0 ? '' : `${ terminal.length } / ${ all.length } 完了 · 合計 ${ formatSize( inputSize ) } → ${ formatSize( outputSize ) }${ ratio }`;
+	elements.summary.textContent = all.length === 0 ? '' : t( 'summary.progress', {
+		done: terminal.length,
+		total: all.length,
+		inputSize: formatSize( inputSize ),
+		outputSize: formatSize( outputSize ),
+		ratio,
+	} );
 	elements.progressBar.style.width = `${ all.length ? terminal.length / all.length * 100 : 0 }%`;
 	updateSaveZipButton();
 
@@ -467,13 +479,13 @@ function renderRow( item ) {
 	ratio.textContent = percent === null ? '—' : `${ percent.toFixed( 1 ) }%`;
 	ratio.classList.toggle( 'smaller', percent !== null && percent < 100 );
 	ratio.classList.toggle( 'larger', percent !== null && percent > 100 );
-	status.textContent = STATUS_LABELS[ item.status ];
+	status.textContent = t( STATUS_LABELS[ item.status ] );
 	status.className = `status ${ item.status }`;
 	status.title = item.status === 'error' ? [ item.message, item.command ].filter( Boolean ).join( '\n' ) : '';
 	preview.disabled = ! cjxlInfo || ! cjxlInfo.djxlPath;
-	preview.title = preview.disabled ? 'djxl が見つからないためプレビューできません。' : '設定した内容でプレビュー';
+	preview.title = preview.disabled ? t( 'preview.djxlUnavailable' ) : t( 'preview.settingsTooltip' );
 	reveal.hidden = item.status !== 'done' || ! item.output || item.revealable === false;
-	reveal.title = features.revealTitle;
+	reveal.title = features.revealTitle || t( 'row.reveal' );
 	reveal.textContent = features.revealIcon;
 	remove.disabled = item.status === 'running';
 
@@ -547,7 +559,7 @@ function addItem( file, { fromClipboard = false } = {} ) {
 		},
 	};
 	const extension = extensionOf( file.path ).slice( 1 ).toUpperCase();
-	item.dom.thumbnailPlaceholder.textContent = extension || '画像';
+	item.dom.thumbnailPlaceholder.textContent = extension || t( 'thumbnail.image' );
 
 	item.dom.preview.addEventListener( 'click', () => openPreview( item ) );
 	item.dom.reveal.addEventListener( 'click', () => item.output && window.api.reveal( item.output ) );
@@ -607,7 +619,7 @@ async function addPaths( paths, { fromClipboard = false } = {} ) {
 
 	} catch ( error ) {
 
-		elements.summary.textContent = `ファイルを追加できません: ${ error.message }`;
+		elements.summary.textContent = t( 'error.addFiles', { error: error.message } );
 
 	}
 
@@ -622,7 +634,7 @@ async function choosePaths( position = null ) {
 
 	} catch ( error ) {
 
-		elements.summary.textContent = `ファイルを追加できません: ${ error.message }`;
+		elements.summary.textContent = t( 'error.addFiles', { error: error.message } );
 
 	}
 
@@ -663,7 +675,7 @@ async function pasteClipboardImage() {
 		const result = await window.api.readClipboard();
 		if ( result.paths.length === 0 ) {
 
-			showTransientSummary( 'クリップボードに画像がありません' );
+			showTransientSummary( t( 'error.clipboardEmpty' ) );
 			return;
 
 		}
@@ -672,7 +684,7 @@ async function pasteClipboardImage() {
 
 	} catch ( error ) {
 
-		showTransientSummary( `クリップボードから追加できません: ${ error.message }` );
+		showTransientSummary( t( 'error.clipboardAdd', { error: error.message } ) );
 
 	}
 
@@ -809,7 +821,7 @@ function waitForImage( image ) {
 	return new Promise( ( resolve, reject ) => {
 
 		image.onload = () => resolve();
-		image.onerror = () => reject( new Error( '画像を読み込めませんでした。' ) );
+		image.onerror = () => reject( new Error( t( 'error.imageLoad' ) ) );
 
 	} );
 
@@ -847,7 +859,7 @@ async function decodedPngBytes( item ) {
 	try {
 
 		const result = await pending;
-		if ( ! isPreviewActive( item ) ) throw new Error( 'プレビューは閉じられました。' );
+		if ( ! isPreviewActive( item ) ) throw new Error( t( 'error.previewClosed' ) );
 		decodedPngCache.set( item.path, result );
 		return result;
 
@@ -895,7 +907,7 @@ async function ensureOriginalPreview( item ) {
 			const originalOptions = { distance: 0 };
 			const result = await window.api.preview( previewJob( item, originalOptions ) );
 
-			if ( result.status !== 'done' ) throw new Error( result.message || '元画像の読み込みに失敗しました。' );
+			if ( result.status !== 'done' ) throw new Error( result.message || t( 'error.originalLoad' ) );
 			blob = new Blob( [ result.pngBytes ], { type: 'image/png' } );
 
 		} else {
@@ -916,7 +928,7 @@ async function ensureOriginalPreview( item ) {
 
 		}
 
-		if ( ! isPreviewActive( item ) ) throw new Error( 'プレビューは閉じられました。' );
+		if ( ! isPreviewActive( item ) ) throw new Error( t( 'error.previewClosed' ) );
 		const url = makeObjectUrl( blob );
 		const image = new Image();
 		image.src = url;
@@ -924,7 +936,7 @@ async function ensureOriginalPreview( item ) {
 		if ( ! isPreviewActive( item ) ) {
 
 			revokeObjectUrl( url );
-			throw new Error( 'プレビューは閉じられました。' );
+			throw new Error( t( 'error.previewClosed' ) );
 
 		}
 
@@ -949,9 +961,9 @@ async function ensureOriginalPreview( item ) {
 
 function previewSettingsSummary( item, optionValues = options ) {
 
-	if ( /\.jpe?g$/i.test( item.path ) ) return 'JPEG ロスレス変換';
-	if ( Number( optionValues.distance ) === 0 ) return `ロスレス · e ${ optionValues.effort }`;
-	return `d ${ Number( optionValues.distance ) } · e ${ optionValues.effort }`;
+	if ( /\.jpe?g$/i.test( item.path ) ) return t( 'preview.jpegSettings' );
+	if ( Number( optionValues.distance ) === 0 ) return t( 'preview.losslessSettings', { effort: optionValues.effort } );
+	return t( 'preview.distanceSettings', { distance: Number( optionValues.distance ), effort: optionValues.effort } );
 
 }
 
@@ -1076,7 +1088,14 @@ function displayPreviewResult( item, result, token, optionsSnapshot ) {
 			zoom = 1;
 
 		}
-		elements.previewMeta.textContent = `${ formatSize( result.inputSize ?? item.size ) } → ${ formatSize( result.outputSize ) }${ ( result.inputSize ?? item.size ) > 0 ? ` (${ Math.round( result.outputSize / ( result.inputSize ?? item.size ) * 100 ) }%)` : '' } · ${ ( result.elapsed / 1000 ).toFixed( 2 ) } 秒`;
+		const inputSize = result.inputSize ?? item.size;
+		const ratio = inputSize > 0 ? ` (${ Math.round( result.outputSize / inputSize * 100 ) }%)` : '';
+		elements.previewMeta.textContent = t( 'preview.meta', {
+			inputSize: formatSize( inputSize ),
+			outputSize: formatSize( result.outputSize ),
+			ratio,
+			seconds: ( result.elapsed / 1000 ).toFixed( 2 ),
+		} );
 		elements.previewSettings.textContent = previewSettingsSummary( item, optionsSnapshot );
 		elements.previewCompare.hidden = false;
 		setPreviewMessage( '' );
@@ -1097,7 +1116,7 @@ async function refreshPreview() {
 	const item = previewItem;
 	const token = ++ previewGeneration;
 	const optionsSnapshot = { ...options };
-	setPreviewMessage( '生成中…', true );
+	setPreviewMessage( t( 'preview.loading' ), true );
 	updatePreviewHeader( item );
 	elements.previewSettings.textContent = previewSettingsSummary( item, optionsSnapshot );
 
@@ -1119,7 +1138,7 @@ async function refreshPreview() {
 		if ( token !== previewGeneration || result.status === 'cancelled' ) return;
 		if ( result.status !== 'done' ) {
 
-			setPreviewMessage( result.message || 'プレビューを生成できませんでした。' );
+			setPreviewMessage( result.message || t( 'error.previewFailed' ) );
 			return;
 
 		}
@@ -1128,7 +1147,7 @@ async function refreshPreview() {
 
 	} catch ( error ) {
 
-		if ( token === previewGeneration ) setPreviewMessage( error.message || 'プレビューを生成できませんでした。' );
+		if ( token === previewGeneration ) setPreviewMessage( error.message || t( 'error.previewFailed' ) );
 
 	}
 
@@ -1166,7 +1185,7 @@ async function openPreview( item ) {
 	elements.previewSettings.textContent = '';
 	elements.previewModal.hidden = false;
 	elements.previewCompare.hidden = true;
-	setPreviewMessage( '生成中…', true );
+	setPreviewMessage( t( 'preview.loading' ), true );
 	updateComparePosition();
 	await refreshPreview();
 
@@ -1431,7 +1450,7 @@ async function convertItems( { unconvertedOnly = false } = {} ) {
 
 	if ( convertRunning || ! cjxlInfo ) return;
 	if ( settings.outputMode === 'folder' && ! settings.outputDir ) {
-		elements.summary.textContent = '出力先フォルダを選択してください。';
+		elements.summary.textContent = t( 'output.selectFolder' );
 		elements.chooseOutput.focus();
 		elements.chooseOutput.classList.add( 'needs-attention' );
 		setTimeout( () => elements.chooseOutput.classList.remove( 'needs-attention' ), 1200 );
@@ -1578,7 +1597,7 @@ function setupEvents() {
 
 		if ( ! features.zip ) return;
 		const outputs = [ ...rows.values() ].filter( ( item ) => item.status === 'done' && item.output ).map( ( item ) => item.output );
-		window.api.saveZip( outputs ).catch( ( error ) => showTransientSummary( `ZIP を保存できません: ${ error.message }` ) );
+		window.api.saveZip( outputs ).catch( ( error ) => showTransientSummary( t( 'error.saveZip', { error: error.message } ) ) );
 
 	} );
 	elements.convert.addEventListener( 'click', () => convertItems() );
@@ -1593,7 +1612,7 @@ function setupEvents() {
 
 		const paths = await window.api.open( 'output' ).catch( ( error ) => {
 
-			showTransientSummary( `出力先フォルダを選択できません: ${ error.message }` );
+			showTransientSummary( t( 'error.chooseFolder', { error: error.message } ) );
 			return [];
 
 		} );
@@ -1644,7 +1663,7 @@ function setupEvents() {
 
 		} catch ( error ) {
 
-			elements.summary.textContent = `ファイルを追加できません: ${ error.message }`;
+			elements.summary.textContent = t( 'error.addFiles', { error: error.message } );
 			return;
 
 		}
@@ -1734,8 +1753,8 @@ function renderUpdateStatus() {
 
 	if ( availableUpdate ) {
 
-		elements.updateLink.textContent = '新しいバージョンがあります';
-		elements.updateLink.title = `JXLPress ${ availableUpdate.version }（${ availableUpdate.url }）`;
+		elements.updateLink.textContent = t( 'update.available' );
+		elements.updateLink.title = t( 'update.title', { version: availableUpdate.version, url: availableUpdate.url } );
 
 	}
 
@@ -1766,7 +1785,7 @@ window.api.onMenuCommand( handleMenuCommand );
 initialize().catch( ( error ) => {
 
 	elements.engineError.hidden = true;
-	elements.summary.textContent = `初期化エラー: ${ error.message }`;
+	elements.summary.textContent = t( 'error.initialize', { error: error.message } );
 	elements.convert.disabled = true;
 
 } );

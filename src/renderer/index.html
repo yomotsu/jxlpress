@@ -11,26 +11,26 @@
 
 		<main class="files">
 			<div class="toolbar">
-				<button id="add" type="button">画像を追加</button>
+				<button id="add" type="button" data-i18n="toolbar.add">画像を追加</button>
 				<span class="spacer"></span>
-				<button id="clear-done" type="button" class="ghost">完了済みを削除</button>
-				<button id="clear-all" type="button" class="ghost">すべて消去</button>
+				<button id="clear-done" type="button" class="ghost" data-i18n="toolbar.clearDone">完了済みを削除</button>
+				<button id="clear-all" type="button" class="ghost" data-i18n="toolbar.clearAll">すべて消去</button>
 			</div>
 
 			<div id="drop-zone" class="drop-zone">
 				<div id="empty" class="empty">
-					<p class="empty-title">画像かフォルダをここにドロップ</p>
-					<p class="empty-sub">PNG / JPEG / GIF / WebP / AVIF / HEIC / PPM など。</p>
+					<p class="empty-title" data-i18n="empty.title">画像かフォルダをここにドロップ</p>
+					<p class="empty-sub" data-i18n="empty.subtitle">PNG / JPEG / GIF / WebP / AVIF / HEIC / PPM など。</p>
 				</div>
 				<table id="file-table" class="file-table" hidden>
 					<thead>
 						<tr>
-							<th class="col-select"><input class="select-all" type="checkbox" aria-label="全件を選択"></th>
-							<th class="col-name">ファイル</th>
-							<th class="col-num">元サイズ</th>
-							<th class="col-num">JXL</th>
-							<th class="col-num">比率</th>
-							<th class="col-status">状態</th>
+							<th class="col-select"><input class="select-all" type="checkbox" aria-label="全件を選択" data-i18n-aria-label="files.selectAll"></th>
+							<th class="col-name" data-i18n="files.columnFile">ファイル</th>
+							<th class="col-num" data-i18n="files.columnInputSize">元サイズ</th>
+							<th class="col-num" data-i18n="files.columnJxl">JXL</th>
+							<th class="col-num" data-i18n="files.columnRatio">比率</th>
+							<th class="col-status" data-i18n="files.columnStatus">状態</th>
 							<th class="col-actions"></th>
 						</tr>
 					</thead>
@@ -38,15 +38,15 @@
 				</table>
 			</div>
 
-			<div id="cjxl-error" class="engine-error" role="alert" hidden>変換エンジン（cjxl）が見つかりません。アプリを再インストールしてください。</div>
+			<div id="cjxl-error" class="engine-error" role="alert" hidden data-i18n="engine.missing">変換エンジン（cjxl）が見つかりません。アプリを再インストールしてください。</div>
 			<div class="footer">
 				<div class="summary" id="summary"></div>
 				<div class="progress"><div id="progress-bar" class="progress-bar"></div></div>
-				<button id="cancel" type="button" class="ghost" hidden>中止</button>
-				<button id="convert" type="button" class="primary">変換</button>
+				<button id="cancel" type="button" class="ghost" hidden data-i18n="button.cancel">中止</button>
+				<button id="convert" type="button" class="primary" data-i18n="convert.button">変換</button>
 			</div>
 
-			<section id="preview-modal" class="preview-modal" aria-label="プレビュー" hidden>
+			<section id="preview-modal" class="preview-modal" aria-label="プレビュー" data-i18n-aria-label="preview.aria" hidden>
 				<div class="preview-panel">
 					<header class="preview-header">
 						<div class="preview-heading">
@@ -56,28 +56,28 @@
 						</div>
 						<div class="preview-controls">
 							<div class="preview-zoom">
-								<button id="preview-zoom-out" type="button" class="small" aria-label="縮小">−</button>
+								<button id="preview-zoom-out" type="button" class="small" aria-label="縮小" data-i18n-aria-label="preview.zoomOut">−</button>
 								<span id="preview-zoom-value" class="preview-zoom-value">100%</span>
-								<button id="preview-zoom-in" type="button" class="small" aria-label="拡大">+</button>
-								<button id="preview-fit" type="button" class="small">全体</button>
+								<button id="preview-zoom-in" type="button" class="small" aria-label="拡大" data-i18n-aria-label="preview.zoomIn">+</button>
+								<button id="preview-fit" type="button" class="small" data-i18n="preview.fit">全体</button>
 								<button id="preview-100" type="button" class="small">100%</button>
 							</div>
-							<button id="preview-close" type="button" class="small">閉じる</button>
+							<button id="preview-close" type="button" class="small" data-i18n="button.close">閉じる</button>
 						</div>
 					</header>
 					<div id="preview-stage" class="preview-stage">
-						<div id="preview-loading" class="preview-loading" hidden>生成中…</div>
+						<div id="preview-loading" class="preview-loading" hidden data-i18n="preview.loading">生成中…</div>
 						<div id="preview-compare" class="preview-compare" hidden>
-							<img id="preview-jxl" alt="JXL デコード結果">
+							<img id="preview-jxl" alt="JXL デコード結果" data-i18n-alt="preview.jxlAlt">
 							<div id="preview-original-clip" class="preview-original-clip">
-								<img id="preview-original" alt="元画像">
+								<img id="preview-original" alt="元画像" data-i18n-alt="preview.originalAlt">
 							</div>
 						</div>
-						<div id="preview-divider" class="preview-divider" role="slider" aria-label="比較位置" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0" hidden>
+						<div id="preview-divider" class="preview-divider" role="slider" aria-label="比較位置" data-i18n-aria-label="preview.divider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0" hidden>
 							<span></span>
 						</div>
 					</div>
-					<div class="preview-legend"><span>左: 元画像</span><span>右: JXL</span></div>
+					<div class="preview-legend"><span data-i18n="preview.legendOriginal">左: 元画像</span><span data-i18n="preview.legendJxl">右: JXL</span></div>
 				</div>
 			</section>
 		</main>
@@ -85,7 +85,7 @@
 		<aside class="settings">
 
 			<section>
-				<h2>画質</h2>
+				<h2 data-i18n="settings.quality">画質</h2>
 
 				<div class="field" id="distance-field">
 					<div class="field-head">
@@ -93,10 +93,10 @@
 						<input type="number" min="0" max="10" step="1" data-option="distance" data-pair="distance-range">
 					</div>
 					<input id="distance" type="range" min="0" max="10" step="1" data-option="distance" data-pair="distance-range">
-					<p class="hint">小さいほど高画質。0 = ロスレス、1 = 視覚的ロスレス。推奨 1〜3。</p>
+					<p class="hint" data-i18n="distance.hint">小さいほど高画質。0 = ロスレス、1 = 視覚的ロスレス。推奨 1〜3。</p>
 				</div>
 
-				<label class="check"><input id="lossless" type="checkbox"> ロスレス（Distance 0）</label>
+				<label class="check"><input id="lossless" type="checkbox"> <span data-i18n="lossless.label">ロスレス（Distance 0）</span></label>
 
 				<div class="field">
 					<div class="field-head">
@@ -104,31 +104,31 @@
 						<span><input type="number" min="1" max="10" step="1" data-option="effort"> <span id="effort-name" class="badge"></span></span>
 					</div>
 					<input id="effort" type="range" min="1" max="10" step="1" data-option="effort">
-					<p class="hint">大きいほど遅いが高効率。既定 7。変換速度を許容できるなら 10 推奨。</p>
+					<p class="hint" data-i18n="effort.hint">大きいほど遅いが高効率。既定 7。変換速度を許容できるなら 10 推奨。</p>
 				</div>
 				<p id="jpeg-notice" class="hint" hidden></p>
 			</section>
 
 			<details>
-				<summary>詳細オプション</summary>
+				<summary data-i18n="advanced.title">詳細オプション</summary>
 
 				<div class="grid">
 					<label>Alpha distance
-						<input type="number" min="0" max="25" step="0.05" placeholder="0（既定）" data-option="alphaDistance" data-nullable>
+						<input type="number" min="0" max="25" step="0.05" placeholder="0（既定）" data-i18n-placeholder="alphaDistance.placeholder" data-option="alphaDistance" data-nullable>
 					</label>
 
 					<label>Modular
 						<select data-option="modular">
-							<option value="auto">自動</option>
-							<option value="0">VarDCT 強制</option>
-							<option value="1">Modular 強制</option>
+							<option value="auto" data-i18n="option.auto">自動</option>
+							<option value="0" data-i18n="option.forceVarDct">VarDCT 強制</option>
+							<option value="1" data-i18n="option.forceModular">Modular 強制</option>
 						</select>
 					</label>
 
-					<label>EPF（エッジ保存フィルタ）
+					<label><span data-i18n="epf.label">EPF（エッジ保存フィルタ）</span>
 						<select data-option="epf">
-							<option value="-1">自動</option>
-							<option value="0">0（オフ）</option>
+							<option value="-1" data-i18n="option.auto">自動</option>
+							<option value="0" data-i18n="option.offZero">0（オフ）</option>
 							<option value="1">1</option>
 							<option value="2">2</option>
 							<option value="3">3</option>
@@ -137,9 +137,9 @@
 
 					<label>Gaborish
 						<select data-option="gaborish">
-							<option value="auto">自動</option>
-							<option value="0">オフ</option>
-							<option value="1">オン</option>
+							<option value="auto" data-i18n="option.auto">自動</option>
+							<option value="0" data-i18n="option.off">オフ</option>
+							<option value="1" data-i18n="option.on">オン</option>
 						</select>
 					</label>
 
@@ -149,7 +149,7 @@
 
 					<label>Faster decoding
 						<select data-option="fasterDecoding">
-							<option value="0">0（既定）</option>
+							<option value="0" data-i18n="option.defaultZero">0（既定）</option>
 							<option value="1">1</option>
 							<option value="2">2</option>
 							<option value="3">3</option>
@@ -159,7 +159,7 @@
 
 					<label>Resampling
 						<select data-option="resampling">
-							<option value="-1">自動</option>
+							<option value="-1" data-i18n="option.auto">自動</option>
 							<option value="1">1x1</option>
 							<option value="2">2x2</option>
 							<option value="4">4x4</option>
@@ -169,9 +169,9 @@
 
 					<label>Keep invisible
 						<select data-option="keepInvisible">
-							<option value="auto">自動</option>
-							<option value="0">オフ</option>
-							<option value="1">オン</option>
+							<option value="auto" data-i18n="option.auto">自動</option>
+							<option value="0" data-i18n="option.off">オフ</option>
+							<option value="1" data-i18n="option.on">オン</option>
 						</select>
 					</label>
 
@@ -179,62 +179,62 @@
 						<input type="number" min="0" max="11" step="1" data-option="brotliEffort">
 					</label>
 
-					<label id="threads-option">スレッド数
+					<label id="threads-option"><span data-i18n="threads.label">スレッド数</span>
 						<input type="number" min="-1" max="256" step="1" data-option="numThreads">
 					</label>
 				</div>
 
-				<label class="check"><input type="checkbox" data-option="progressive"> プログレッシブ</label>
-				<label class="check"><input type="checkbox" data-option="container"> コンテナ形式を強制</label>
+				<label class="check"><input type="checkbox" data-option="progressive"> <span data-i18n="option.progressive">プログレッシブ</span></label>
+				<label class="check"><input type="checkbox" data-option="container"> <span data-i18n="option.forceContainer">コンテナ形式を強制</span></label>
 
-				<h3>メタデータ</h3>
+				<h3 data-i18n="metadata.title">メタデータ</h3>
 				<div class="inline-checks">
-					<label class="check"><input type="checkbox" data-option="stripExif" data-invert> EXIF を引き継ぐ</label>
-					<label class="check"><input type="checkbox" data-option="stripXmp"> XMP を削除</label>
-					<label class="check"><input type="checkbox" data-option="stripJumbf"> JUMBF を削除</label>
+					<label class="check"><input type="checkbox" data-option="stripExif" data-invert> <span data-i18n="metadata.preserveExif">EXIF を引き継ぐ</span></label>
+					<label class="check"><input type="checkbox" data-option="stripXmp"> <span data-i18n="metadata.removeXmp">XMP を削除</span></label>
+					<label class="check"><input type="checkbox" data-option="stripJumbf"> <span data-i18n="metadata.removeJumbf">JUMBF を削除</span></label>
 				</div>
-				<p class="hint">AVIF / BMP / ICO の入力は EXIF を引き継げません。</p>
+				<p class="hint" data-i18n="metadata.exifWarning">AVIF / BMP / ICO の入力は EXIF を引き継げません。</p>
 
-				<label class="block">追加の cjxl 引数
-					<input type="text" placeholder="例: --codestream_level=10 -x color_space=sRGB" data-option="extraArgs" spellcheck="false">
+				<label class="block"><span data-i18n="arguments.label">追加の cjxl 引数</span>
+					<input type="text" placeholder="例: --codestream_level=10 -x color_space=sRGB" data-i18n-placeholder="arguments.placeholder" data-option="extraArgs" spellcheck="false">
 				</label>
 			</details>
 
 			<section>
-				<h2>出力</h2>
+				<h2 data-i18n="output.title">出力</h2>
 
 				<div id="output-mode-selector" class="segmented" role="radiogroup">
-					<label data-output-mode="download"><input type="radio" name="output-mode" value="download" data-setting="outputMode"> ダウンロード</label>
-					<label data-output-mode="same"><input type="radio" name="output-mode" value="same" data-setting="outputMode"> 元と同じ場所</label>
-					<label data-output-mode="folder"><input type="radio" name="output-mode" value="folder" data-setting="outputMode"> 指定フォルダ</label>
+					<label data-output-mode="download"><input type="radio" name="output-mode" value="download" data-setting="outputMode"> <span data-i18n="outputMode.download">ダウンロード</span></label>
+					<label data-output-mode="same"><input type="radio" name="output-mode" value="same" data-setting="outputMode"> <span data-i18n="outputMode.same">元と同じ場所</span></label>
+					<label data-output-mode="folder"><input type="radio" name="output-mode" value="folder" data-setting="outputMode"> <span data-i18n="outputMode.folder">指定フォルダ</span></label>
 				</div>
-				<button id="save-zip" type="button" class="primary wide" hidden>すべて ZIP で保存</button>
+				<button id="save-zip" type="button" class="primary wide" hidden data-i18n="output.saveZip">すべて ZIP で保存</button>
 
 				<div class="path-row" id="output-dir-row">
-					<span id="output-dir" class="path">未選択</span>
-					<button id="choose-output" type="button" class="small">選択</button>
+					<span id="output-dir" class="path" data-i18n="output.none">未選択</span>
+					<button id="choose-output" type="button" class="small" data-i18n="button.choose">選択</button>
 				</div>
 
-				<label class="block" id="conflict-option">同名ファイルがある場合
+				<label class="block" id="conflict-option"><span data-i18n="conflict.label">同名ファイルがある場合</span>
 					<select data-setting="conflict">
-						<option value="rename">別名で保存（-1, -2…）</option>
-						<option value="overwrite">上書き</option>
-						<option value="skip">スキップ</option>
+						<option value="rename" data-i18n="conflict.rename">別名で保存（-1, -2…）</option>
+						<option value="overwrite" data-i18n="conflict.overwrite">上書き</option>
+						<option value="skip" data-i18n="conflict.skip">スキップ</option>
 					</select>
 				</label>
 
 			</section>
 
-			<button id="reset-options" type="button" class="ghost wide">設定を初期値に戻す</button>
+			<button id="reset-options" type="button" class="ghost wide" data-i18n="settings.reset">設定を初期値に戻す</button>
 			<div class="app-info-row">
 				<span id="app-version" class="hint"></span>
 				<button id="update-link" type="button" class="link" hidden></button>
 			</div>
 			<div id="web-notice" class="web-notice" hidden>
-				<p>画像はブラウザ内で処理され、送信されません。</p>
-				<p>デスクトップ版は 2〜5 倍速く変換できます。</p>
-				<p><a href="https://github.com/yomotsu/jxlpress/releases" target="_blank" rel="noopener">デスクトップ版のダウンロード</a></p>
-				<p><a href="licenses/THIRD_PARTY_NOTICES.txt">ライセンス</a></p>
+				<p data-i18n="webNotice.privacy">画像はブラウザ内で処理され、送信されません。</p>
+				<p data-i18n="webNotice.desktopSpeed">デスクトップ版は 2〜5 倍速く変換できます。</p>
+				<p><a href="https://github.com/yomotsu/jxlpress/releases" target="_blank" rel="noopener" data-i18n="web.downloadDesktop">デスクトップ版のダウンロード</a></p>
+				<p><a href="licenses/THIRD_PARTY_NOTICES.txt" data-i18n="web.licenses">ライセンス</a></p>
 			</div>
 		</aside>
 
@@ -242,7 +242,7 @@
 
 	<template id="row-template">
 		<tr>
-			<td class="col-select"><input class="select" type="checkbox" aria-label="この項目を選択"></td>
+			<td class="col-select"><input class="select" type="checkbox" aria-label="この項目を選択" data-i18n-aria-label="row.select"></td>
 			<td class="col-name">
 				<div class="file-cell">
 					<div class="thumbnail" aria-hidden="true">
@@ -257,9 +257,9 @@
 			<td class="col-num ratio"></td>
 			<td class="col-status"><span class="status"></span></td>
 			<td class="col-actions">
-				<button type="button" class="small preview">プレビュー</button>
-				<button type="button" class="icon reveal" title="フォルダで表示" hidden>↗</button>
-				<button type="button" class="icon remove" title="リストから削除">×</button>
+				<button type="button" class="small preview" data-i18n="row.preview">プレビュー</button>
+				<button type="button" class="icon reveal" title="フォルダで表示" data-i18n-title="row.reveal" hidden>↗</button>
+				<button type="button" class="icon remove" title="リストから削除" data-i18n-title="row.remove">×</button>
 			</td>
 		</tr>
 	</template>

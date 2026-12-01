@@ -11,7 +11,7 @@ const renderer = fs.readFileSync( path.join( root, 'src/renderer/renderer.js' ),
 
 test( 'places the initially hidden wide ZIP button in the output section', () => {
 
-	const outputHeading = html.indexOf( '<h2>出力</h2>' );
+	const outputHeading = html.indexOf( 'data-i18n="output.title">出力</h2>' );
 	const outputSectionStart = html.lastIndexOf( '<section>', outputHeading );
 	const outputSectionEnd = html.indexOf( '</section>', outputHeading );
 	const outputSection = html.slice( outputSectionStart, outputSectionEnd );
@@ -19,7 +19,7 @@ test( 'places the initially hidden wide ZIP button in the output section', () =>
 	const footerEnd = html.indexOf( '\n\t\t\t</div>', footerStart );
 	const footer = html.slice( footerStart, footerEnd );
 
-	assert.match( outputSection, /<div[^>]*class="segmented"[^>]*>[\s\S]*?<\/div>\s*<button id="save-zip" type="button" class="primary wide" hidden>/ );
+	assert.match( outputSection, /<div[^>]*class="segmented"[^>]*>[\s\S]*?<\/div>\s*<button id="save-zip" type="button" class="primary wide" hidden data-i18n="output\.saveZip">/ );
 	assert.doesNotMatch( footer, /id="save-zip"/ );
 
 } );

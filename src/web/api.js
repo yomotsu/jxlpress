@@ -1,12 +1,16 @@
 import cjxlWasmUrl from '../../vendor/cjxl/wasm/cjxl.wasm?url';
 import djxlWasmUrl from '../../vendor/cjxl/wasm/djxl.wasm?url';
+import { getLocale, setLocale, t } from '../shared/i18n.mjs';
 import { DEFAULT_OPTIONS, NATIVE_EXTENSIONS, DECODED_EXTENSIONS, HEIF_EXTENSIONS } from '../shared/cjxl-args.mjs';
+import { webLocale } from './locale.mjs';
 import { registerFiles, filesFromDrop, getFile } from './file-registry.mjs';
 import { createLimiter } from './limit.mjs';
 import { WorkerPool } from './worker-pool.mjs';
 import { createConvert } from './convert.mjs';
 import { createZip } from './zip.mjs';
 import { discard, download, storeResult, zipEntries } from './output-store.mjs';
+
+setLocale( webLocale( location.search, navigator.languages ) );
 
 const TEXT_ENTRY_SELECTOR = 'textarea, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button])';
 const features = {
@@ -15,7 +19,7 @@ const features = {
 	threadsOption: false,
 	updateCheck: false,
 	zip: true,
-	revealTitle: 'ダウンロード',
+	revealTitle: t( 'row.download' ),
 	revealIcon: '↓',
 	webNotice: true,
 	concurrency: Math.min( 4, Math.max( 1, ( navigator.hardwareConcurrency || 2 ) - 1 ) ),
@@ -368,3 +372,4 @@ const api = {
 };
 
 window.api = api;
+window.api.locale = getLocale();

@@ -11,6 +11,7 @@ const { DEFAULT_OPTIONS, NATIVE_EXTENSIONS, DECODED_EXTENSIONS, HEIF_EXTENSIONS 
 const { decodeHeif } = require( '../shared/heif.mjs' );
 const { prepareEncode } = require( '../shared/prepare-encode.mjs' );
 const { resolveOutputName } = require( '../shared/output-names.mjs' );
+const { resolveLocale, setLocale } = require( '../shared/i18n.mjs' );
 const { parseUriList, parsePlistStrings } = require( './clipboard-paths.js' );
 const { checkForUpdate, isAllowedReleaseUrl } = require( './update-check.js' );
 
@@ -31,6 +32,7 @@ let activeThumbnailJobs = 0;
 let cjxlInfoPromise = null;
 const MAIN_PAGE = path.join( __dirname, '..', 'renderer', 'index.html' );
 const ABOUT_PAGE = path.join( __dirname, '..', 'renderer', 'about.html' );
+let appLocale = 'en';
 
 app.setName( 'JXLPress' );
 
@@ -47,6 +49,7 @@ function createWindow() {
 		backgroundColor: '#1b1c1f',
 		webPreferences: {
 			preload: path.join( __dirname, 'preload.js' ),
+			additionalArguments: [ `--jxlpress-locale=${ appLocale }` ],
 			contextIsolation: true,
 			nodeIntegration: false,
 			sandbox: true,
@@ -82,6 +85,7 @@ function showAboutWindow() {
 		backgroundColor: '#1b1c1f',
 		webPreferences: {
 			preload: path.join( __dirname, 'about-preload.js' ),
+			additionalArguments: [ `--jxlpress-locale=${ appLocale }` ],
 			contextIsolation: true,
 			nodeIntegration: false,
 			sandbox: true,
@@ -1054,7 +1058,7 @@ function handle( channel, listener, pages = [ MAIN_PAGE ] ) {
 
 handle( 'cjxl:find', () => cjxlInfo() );
 
-handle( 'app:info', () => ( { name: app.getName(), version: app.getVersion() } ), [ MAIN_PAGE, ABOUT_PAGE ] );
+handle( 'app:info', () => ( { name: app.getName(), version: app.getVersion(), locale: appLocale } ), [ MAIN_PAGE, ABOUT_PAGE ] );
 
 handle( 'about:repository', () => shell.openExternal( REPOSITORY_URL ), [ ABOUT_PAGE ] );
 
@@ -1174,6 +1178,20 @@ handle( 'system:cpus', () => os.availableParallelism() );
 handle( 'system:desktop', () => app.getPath( 'desktop' ) );
 
 app.whenReady().then( async () => {
+
+	const requestedLocale = process.env.JXLPRESS_LANG;
+	if ( [ 'ja', 'en' ].includes( requestedLocale ) ) {
+
+		appLocale = requestedLocale;
+
+	} else {
+
+		const preferredLanguages = app.getPreferredSystemLanguages();
+		appLocale = resolveLocale( preferredLanguages.length > 0 ? preferredLanguages : [ app.getLocale() ] );
+
+	}
+
+	setLocale( appLocale );
 
 	if ( process.platform === 'darwin' ) {
 

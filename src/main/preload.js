@@ -1,8 +1,11 @@
 'use strict';
 
 const { contextBridge, ipcRenderer, webUtils } = require( 'electron' );
+const localeArgument = process.argv.find( ( argument ) => argument.startsWith( '--jxlpress-locale=' ) );
+const locale = localeArgument === '--jxlpress-locale=ja' ? 'ja' : 'en';
 
 contextBridge.exposeInMainWorld( 'api', {
+	locale,
 	features: {
 		outputModes: [ 'folder', 'same' ],
 		conflictOption: true,
@@ -10,7 +13,6 @@ contextBridge.exposeInMainWorld( 'api', {
 		updateCheck: true,
 		zip: false,
 		dropEntries: false,
-		revealTitle: 'フォルダで表示',
 		revealIcon: '↗',
 		webNotice: false,
 		concurrency: null,

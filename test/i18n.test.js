@@ -36,12 +36,12 @@ test( 'sets only supported locales', () => {
 test( 'translates messages and replaces params', () => {
 
 	setLocale( 'ja' );
-	assert.strictEqual( t( 'test.greeting', { name: 'Yuki' } ), 'こんにちは、Yukiさん。' );
-	assert.strictEqual( t( 'test.status' ), '完了' );
+	assert.strictEqual( t( 'about.versionValue', { version: '1.2.3' } ), 'バージョン 1.2.3' );
+	assert.strictEqual( t( 'convert.count', { count: 2 } ), '変換（2）' );
 	setLocale( 'en' );
-	assert.strictEqual( t( 'test.greeting', { name: 'Yuki' } ), 'Hello, Yuki.' );
-	assert.strictEqual( t( 'test.greeting', { name: 42 } ), 'Hello, 42.' );
-	assert.strictEqual( t( 'test.status' ), 'Done' );
+	assert.strictEqual( t( 'about.versionValue', { version: '1.2.3' } ), 'Version 1.2.3' );
+	assert.strictEqual( t( 'convert.count', { count: 42 } ), 'Convert (42)' );
+	assert.strictEqual( t( 'convert.count', null ), 'Convert ({count})' );
 	setLocale( 'ja' );
 
 } );
