@@ -165,12 +165,19 @@ self.addEventListener( 'fetch', ( event ) => {
 			const response = await fetch( request );
 			if ( cacheKey && response.status === 200 ) {
 
+				// Clone before withIsolationHeaders() below reads the original body.
+				const copy = response.clone();
 				( async () => {
 
 					try {
 
-						const actualDigest = await digestFor( await response.clone().arrayBuffer() );
-						if ( SHOULD_CACHE_DIGEST( cacheKey.digest, actualDigest, HAS_NEWER_WORKER( self.registration, self ) ) ) await cache.put( cacheKey.request, response.clone() );
+						const body = await copy.arrayBuffer();
+						const actualDigest = await digestFor( body );
+						if ( SHOULD_CACHE_DIGEST( cacheKey.digest, actualDigest, HAS_NEWER_WORKER( self.registration, self ) ) ) {
+
+							await cache.put( cacheKey.request, new Response( body, { status: copy.status, statusText: copy.statusText, headers: copy.headers } ) );
+
+						}
 
 					} catch {
 						// The response can still be used even when it cannot be verified for caching.
