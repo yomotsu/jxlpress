@@ -564,12 +564,6 @@ function addItem( file, { fromClipboard = false } = {} ) {
 		toggleRowChecked( item, event );
 
 	} );
-	row.addEventListener( 'dblclick', ( event ) => {
-
-		if ( event.target.closest( 'button, input' ) ) return;
-		openPreview( item );
-
-	} );
 
 	rows.set( file.path, item );
 	elements.fileRows.append( fragment );
