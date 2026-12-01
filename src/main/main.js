@@ -942,12 +942,12 @@ async function convert( job ) {
 
 	if ( path.extname( input ).toLowerCase() === '.jxl' && ! outputDir && conflict === 'overwrite' ) {
 
-		return { status: 'error', message: 'Refusing to overwrite the source .jxl file.' };
+		return { status: 'error', message: t( 'error.sourceJxlOverwrite' ) };
 
 	}
 
 	const output = resolveOutputPath( input, outputDir, conflict );
-	if ( output === null ) return { status: 'skipped', inputSize, message: 'Output already exists' };
+	if ( output === null ) return { status: 'skipped', inputSize, message: t( 'error.outputExists' ) };
 
 	const engine = await cjxlInfo();
 	if ( ! engine ) return { status: 'error', inputSize, message: t( 'engine.cjxlUnavailable' ) };
@@ -1090,7 +1090,7 @@ handle( 'files:read', async ( event, filePath ) => {
 
 	if ( ! SUPPORTED_EXTENSIONS.includes( path.extname( filePath ).toLowerCase() ) ) {
 
-		throw new Error( 'Only supported image files can be read.' );
+		throw new Error( t( 'error.supportedImagesOnly' ) );
 
 	}
 
@@ -1102,7 +1102,7 @@ handle( 'thumbnail', ( event, filePath ) => {
 
 	if ( ! SUPPORTED_EXTENSIONS.includes( path.extname( filePath ).toLowerCase() ) ) {
 
-		throw new Error( 'Only supported image files can be read.' );
+		throw new Error( t( 'error.supportedImagesOnly' ) );
 
 	}
 

@@ -4,9 +4,9 @@ const test = require( 'node:test' );
 const assert = require( 'node:assert' );
 const { LOCALES, MESSAGES, getLocale, resolveLocale, setLocale, t } = require( '../src/shared/i18n.mjs' );
 
-test( 'defaults to ja', () => {
+test( 'defaults to en', () => {
 
-	assert.strictEqual( getLocale(), 'ja' );
+	assert.strictEqual( getLocale(), 'en' );
 
 } );
 

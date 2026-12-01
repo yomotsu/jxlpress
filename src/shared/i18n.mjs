@@ -144,6 +144,9 @@ export const MESSAGES = {
 		'error.thumbnailImageMissing': 'サムネイル画像を生成できませんでした。',
 		'error.unsupportedJob': '未対応の処理です。',
 		'error.engineStopped': 'エンジンが停止しました。',
+		'error.sourceJxlOverwrite': '元の .jxl ファイルは上書きできません。',
+		'error.outputExists': '出力ファイルが既にあります。',
+		'error.supportedImagesOnly': '対応している画像ファイルだけを読み込めます。',
 	},
 	en: {
 		'about.title': 'About JXLPress',
@@ -288,10 +291,13 @@ export const MESSAGES = {
 		'error.thumbnailImageMissing': 'Could not generate the thumbnail image.',
 		'error.unsupportedJob': 'Unsupported operation.',
 		'error.engineStopped': 'The engine stopped.',
+		'error.sourceJxlOverwrite': 'Cannot overwrite the source .jxl file.',
+		'error.outputExists': 'Output file already exists.',
+		'error.supportedImagesOnly': 'Only supported image files can be read.',
 	},
 };
 
-let currentLocale = 'ja';
+let currentLocale = 'en';
 
 export function resolveLocale( candidates ) {
 

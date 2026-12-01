@@ -11,7 +11,7 @@ const renderer = fs.readFileSync( path.join( root, 'src/renderer/renderer.js' ),
 
 test( 'places the initially hidden wide ZIP button in the output section', () => {
 
-	const outputHeading = html.indexOf( 'data-i18n="output.title">出力</h2>' );
+	const outputHeading = html.indexOf( 'data-i18n="output.title">Output</h2>' );
 	const outputSectionStart = html.lastIndexOf( '<section>', outputHeading );
 	const outputSectionEnd = html.indexOf( '</section>', outputHeading );
 	const outputSection = html.slice( outputSectionStart, outputSectionEnd );
