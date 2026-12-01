@@ -29,8 +29,6 @@ jobs:
 
       - run: npm ci
 
-      - run: npm test
-
       - name: Restore cjxl / djxl WASM
         id: cjxl-wasm-cache
         uses: actions/cache@v6
@@ -41,6 +39,9 @@ jobs:
       - name: Build cjxl / djxl WASM
         if: steps.cjxl-wasm-cache.outputs.cache-hit != 'true'
         run: bash scripts/build-cjxl-wasm.sh ${{ env.LIBJXL_TAG }}
+
+      # After the WASM build, so the engine tests run instead of skipping.
+      - run: npm test
 
       - uses: actions/configure-pages@v6
 
