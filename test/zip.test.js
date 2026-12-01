@@ -8,9 +8,12 @@ const path = require( 'node:path' );
 const { spawnSync, execFileSync } = require( 'node:child_process' );
 const { createZip, crc32 } = require( '../src/web/zip.mjs' );
 
-const hasUnzip = spawnSync( 'unzip', [ '-v' ], { stdio: 'ignore' } ).status === 0;
+// Python's zipfile reads UTF-8 names regardless of the system locale; unzip does not
+// (Ubuntu runners print them as #U escapes, and macOS unzip cannot match them).
+const hasPython = spawnSync( 'python3', [ '--version' ], { stdio: 'ignore' } ).status === 0;
+const LIST_ZIP = 'import json, sys, zipfile\nz = zipfile.ZipFile( sys.argv[ 1 ] )\nprint( json.dumps( { "bad": z.testzip(), "entries": [ [ i.filename, i.compress_type, list( z.read( i.filename ) ) ] for i in z.infolist() ] } ) )';
 
-test( 'createZip produces an archive unzip can list', { skip: ! hasUnzip }, async () => {
+test( 'createZip produces an archive zipfile can read', { skip: ! hasPython }, async () => {
 
 	const tempDir = await fs.mkdtemp( path.join( os.tmpdir(), 'jxlpress-zip-' ) );
 	const archivePath = path.join( tempDir, 'images.zip' );
@@ -23,25 +26,13 @@ test( 'createZip produces an archive unzip can list', { skip: ! hasUnzip }, asyn
 
 		const archive = createZip( entries );
 		await fs.writeFile( archivePath, new Uint8Array( await archive.arrayBuffer() ) );
-		const env = { ...process.env, LANG: 'ja_JP.UTF-8', LC_ALL: 'ja_JP.UTF-8' };
-		const listing = execFileSync( 'unzip', [ '-l', archivePath ], { encoding: 'utf8', env } );
-		assert.match( listing, /photo\.jxl/ );
-		assert.match( listing, /^\s+4\s+/m );
-		assert.match( listing, /^\s+3\s+/m );
-		if ( process.platform !== 'darwin' ) {
-
-			assert.match( listing, /日本語画像\.jxl/ );
-			assert.match( listing, /3\s+/m );
-			assert.deepStrictEqual( execFileSync( 'unzip', [ '-p', archivePath, 'photo.jxl' ], { env } ), Buffer.from( [ 1, 2, 3, 4 ] ) );
-			assert.deepStrictEqual( execFileSync( 'unzip', [ '-p', archivePath, '日本語画像.jxl' ], { env } ), Buffer.from( [ 5, 6, 7 ] ) );
-
-		} else {
-
-			const archiveBytes = Buffer.from( await archive.arrayBuffer() );
-			assert.ok( archiveBytes.includes( Buffer.from( '日本語画像.jxl', 'utf8' ) ) );
-			assert.deepStrictEqual( execFileSync( 'unzip', [ '-p', archivePath ], { env } ), Buffer.from( [ 1, 2, 3, 4, 5, 6, 7 ] ) );
-
-		}
+		const listing = JSON.parse( execFileSync( 'python3', [ '-I', '-c', LIST_ZIP, archivePath ], { encoding: 'utf8' } ) );
+		assert.strictEqual( listing.bad, null );
+		// compress_type 0 is STORE.
+		assert.deepStrictEqual( listing.entries, [
+			[ 'photo.jxl', 0, [ 1, 2, 3, 4 ] ],
+			[ '日本語画像.jxl', 0, [ 5, 6, 7 ] ],
+		] );
 
 	} finally {
 
