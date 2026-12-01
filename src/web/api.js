@@ -1,9 +1,9 @@
 import cjxlWasmUrl from '../../vendor/cjxl/wasm/cjxl.wasm?url';
 import djxlWasmUrl from '../../vendor/cjxl/wasm/djxl.wasm?url';
 import { getLocale, setLocale, t } from '../shared/i18n.mjs';
-import { DEFAULT_OPTIONS, NATIVE_EXTENSIONS, DECODED_EXTENSIONS, HEIF_EXTENSIONS } from '../shared/cjxl-args.mjs';
+import { DEFAULT_OPTIONS } from '../shared/cjxl-args.mjs';
 import { webLocale } from './locale.mjs';
-import { registerFiles, filesFromDrop, getFile } from './file-registry.mjs';
+import { WEB_EXTENSIONS, registerFiles, filesFromDrop, getFile } from './file-registry.mjs';
 import { createLimiter } from './limit.mjs';
 import { WorkerPool } from './worker-pool.mjs';
 import { createConvert } from './convert.mjs';
@@ -24,8 +24,9 @@ const features = {
 	webNotice: true,
 	concurrency: Math.min( 4, Math.max( 1, ( navigator.hardwareConcurrency || 2 ) - 1 ) ),
 	dropEntries: true,
+	emptySubtitleKey: 'empty.subtitleWeb',
 };
-const acceptedExtensions = [ ...NATIVE_EXTENSIONS, ...DECODED_EXTENSIONS, ...HEIF_EXTENSIONS ];
+const acceptedExtensions = WEB_EXTENSIONS;
 const convertStore = { storeResult };
 let convertPool = null;
 let previewPool = null;

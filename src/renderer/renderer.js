@@ -6,6 +6,8 @@ import { normalizeOutputMode } from './settings-normalize.mjs';
 
 setLocale( window.api.locale );
 document.documentElement.lang = getLocale();
+// The web version accepts fewer formats, so it lists them with its own text.
+if ( window.api.features.emptySubtitleKey ) document.querySelector( '.empty-sub' ).dataset.i18n = window.api.features.emptySubtitleKey;
 applyTranslations( document );
 
 const STORAGE_KEY = 'jxlpress-settings';

@@ -2,7 +2,7 @@
 
 const test = require( 'node:test' );
 const assert = require( 'node:assert' );
-const { registerFiles, filesFromDrop, getFile } = require( '../src/web/file-registry.mjs' );
+const { WEB_EXTENSIONS, registerFiles, filesFromDrop, getFile } = require( '../src/web/file-registry.mjs' );
 
 test( 'registerFiles filters unsupported and dot-prefixed files', () => {
 
@@ -16,6 +16,16 @@ test( 'registerFiles filters unsupported and dot-prefixed files', () => {
 	assert.strictEqual( files[ 0 ].size, accepted.size );
 	assert.strictEqual( files[ 0 ].displayDir, '' );
 	assert.strictEqual( getFile( files[ 0 ].path ), accepted );
+
+} );
+
+test( 'registerFiles leaves Netpbm and PGX images to the desktop app', () => {
+
+	const names = [ 'a.ppm', 'b.PNM', 'c.pfm', 'd.pam', 'e.pgx', 'f.heic', 'g.jxl' ];
+	const files = registerFiles( names.map( ( name ) => new File( [ 'x' ], name ) ) );
+
+	assert.deepStrictEqual( files.map( ( file ) => file.path.split( '/' ).pop() ), [ 'f.heic', 'g.jxl' ] );
+	for ( const extension of [ '.ppm', '.pnm', '.pfm', '.pam', '.pgx' ] ) assert.ok( ! WEB_EXTENSIONS.includes( extension ) );
 
 } );
 

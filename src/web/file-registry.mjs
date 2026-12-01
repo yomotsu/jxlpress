@@ -2,7 +2,12 @@
 
 import { NATIVE_EXTENSIONS, DECODED_EXTENSIONS, HEIF_EXTENSIONS } from '../shared/cjxl-args.mjs';
 
-const SUPPORTED_EXTENSIONS = new Set( [ ...NATIVE_EXTENSIONS, ...DECODED_EXTENSIONS, ...HEIF_EXTENSIONS ] );
+// The browser cannot show Netpbm and PGX images (no thumbnails), so the web version leaves them to the desktop app.
+const DESKTOP_ONLY_EXTENSIONS = [ '.ppm', '.pnm', '.pfm', '.pam', '.pgx' ];
+
+export const WEB_EXTENSIONS = [ ...NATIVE_EXTENSIONS, ...DECODED_EXTENSIONS, ...HEIF_EXTENSIONS ].filter( ( extension ) => ! DESKTOP_ONLY_EXTENSIONS.includes( extension ) );
+
+const SUPPORTED_EXTENSIONS = new Set( WEB_EXTENSIONS );
 const filesByPath = new Map();
 let nextFileId = 1;
 
