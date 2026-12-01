@@ -382,6 +382,14 @@ input[type=checkbox], input[type=radio] {
 	white-space: nowrap;
 }
 
+/* The spinner sits over the bar while a conversion has not finished any file yet. */
+.progress-track {
+	flex: 1;
+	position: relative;
+	display: flex;
+	align-items: center;
+}
+
 .progress {
 	flex: 1;
 	height: 6px;
@@ -395,6 +403,40 @@ input[type=checkbox], input[type=radio] {
 	width: 0;
 	background: var( --accent );
 	transition: width 0.2s;
+}
+
+.progress-spinner {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 16px;
+	height: 16px;
+	margin: -8px 0 0 -8px;
+	border: 2px solid var( --border );
+	border-top-color: var( --accent );
+	border-radius: 50%;
+	background: var( --bg );
+	animation: progress-spin 0.8s linear infinite;
+}
+
+.progress-spinner[hidden] {
+	display: none;
+}
+
+@keyframes progress-spin {
+
+	to {
+		transform: rotate( 360deg );
+	}
+
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+
+	.progress-spinner {
+		animation-duration: 2.4s;
+	}
+
 }
 
 .engine-error {

@@ -68,6 +68,7 @@ const elements = {
 	convertLabel: document.querySelector( '#convert-label' ),
 	cancel: document.querySelector( '#cancel' ),
 	progressBar: document.querySelector( '#progress-bar' ),
+	progressSpinner: document.querySelector( '#progress-spinner' ),
 	summary: document.querySelector( '#summary' ),
 	engineError: document.querySelector( '#cjxl-error' ),
 	lossless: document.querySelector( '#lossless' ),
@@ -483,6 +484,8 @@ function updateSummary() {
 		ratio,
 	} );
 	elements.progressBar.style.width = `${ all.length ? terminal.length / all.length * 100 : 0 }%`;
+	// Until the first file finishes the bar stays at 0%, so show that work is under way.
+	elements.progressSpinner.hidden = ! ( convertRunning && terminal.length === 0 );
 	updateSaveZipButton();
 
 }
