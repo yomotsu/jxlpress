@@ -10,6 +10,37 @@ import { createConvert } from './convert.mjs';
 import { threadPlan } from './thread-plan.mjs';
 import { createZip } from './zip.mjs';
 import { discard, download, storeResult, zipEntries } from './output-store.mjs';
+import { ensureIsolation } from './isolation.mjs';
+
+let isolationStorage = null;
+
+try {
+
+	isolationStorage = sessionStorage;
+
+} catch {
+	// Storage may be disabled by the browser.
+}
+
+let serviceWorker = null;
+
+try {
+
+	serviceWorker = navigator.serviceWorker;
+
+} catch {
+	// Service workers may be unavailable in the current context.
+}
+
+const isolationStatus = await ensureIsolation( {
+	isolated: globalThis.crossOriginIsolated === true,
+	serviceWorker,
+	storage: isolationStorage,
+	reload: () => location.reload(),
+	scriptUrl: new URL( 'coi-sw.js', document.baseURI ),
+} );
+
+if ( isolationStatus === 'reloading' ) await new Promise( () => {} );
 
 setLocale( webLocale( location.search, navigator.languages ) );
 
