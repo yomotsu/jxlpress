@@ -45,6 +45,10 @@ html, body {
 	font: 13px/1.5 system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
 }
 
+html:not([data-i18n-ready]) body {
+	visibility: hidden;
+}
+
 /* Desktop app: no stray text selection outside of text fields. */
 body {
 	user-select: none;

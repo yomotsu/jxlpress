@@ -228,6 +228,7 @@ async function thumbnail( message, engine ) {
 
 export async function handleMessage( message, engine ) {
 
+	// Direct callers need their own locale setup; the worker also sets it for outer errors.
 	setLocale( message.locale );
 
 	try {

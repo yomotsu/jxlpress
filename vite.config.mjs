@@ -59,7 +59,7 @@ function webBuildPlugin() {
 			const missingFiles = requiredWasmFiles.filter( ( file ) => ! existsSync( resolve( wasmDirectory, file ) ) );
 			if ( missingFiles.length > 0 ) {
 
-				this.error( `Missing WebAssembly engine files: ${ missingFiles.join( ', ' ) }. npm run build-cjxl-wasm を実行してください。` );
+				this.error( `Missing WebAssembly engine files: ${ missingFiles.join( ', ' ) }. Run npm run build-cjxl-wasm first.` );
 
 			}
 

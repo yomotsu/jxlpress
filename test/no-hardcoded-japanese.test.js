@@ -23,6 +23,7 @@ function stripComments( source, isHtml ) {
 test( 'UI sources contain no hard-coded Japanese outside the translation dictionary', () => {
 
 	const matches = [];
+	let scannedFileCount = 0;
 	for ( const { directory, extensions } of sourceDirectories ) {
 
 		for ( const entry of fs.readdirSync( path.join( root, directory ), { withFileTypes: true } ) ) {
@@ -32,6 +33,7 @@ test( 'UI sources contain no hard-coded Japanese outside the translation diction
 			if ( ! extensions.has( extension ) ) continue;
 			if ( directory === 'src/shared' && entry.name === 'i18n.mjs' ) continue;
 
+			scannedFileCount ++;
 			const relativePath = path.join( directory, entry.name );
 			const source = fs.readFileSync( path.join( root, relativePath ), 'utf8' );
 			const uncommented = stripComments( source, extension === '.html' );
@@ -46,6 +48,7 @@ test( 'UI sources contain no hard-coded Japanese outside the translation diction
 
 	}
 
+	assert.ok( scannedFileCount > 0, 'UI source scan should examine at least one file' );
 	assert.deepStrictEqual( matches, [], `Hard-coded Japanese found:\n${ matches.join( '\n' ) }` );
 
 } );

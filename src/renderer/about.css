@@ -33,6 +33,10 @@ html, body {
 	margin: 0;
 }
 
+html:not([data-i18n-ready]) body {
+	visibility: hidden;
+}
+
 body {
 	background: var( --bg );
 	color: var( --text );

@@ -4,11 +4,19 @@ import { getLocale, setLocale, t } from '../shared/i18n.mjs';
 import { applyTranslations } from './i18n-dom.mjs';
 import { normalizeOutputMode } from './settings-normalize.mjs';
 
-setLocale( window.api.locale );
-document.documentElement.lang = getLocale();
-// The web version accepts fewer formats, so it lists them with its own text.
-if ( window.api.features.emptySubtitleKey ) document.querySelector( '.empty-sub' ).dataset.i18n = window.api.features.emptySubtitleKey;
-applyTranslations( document );
+try {
+
+	setLocale( window.api.locale );
+	document.documentElement.lang = getLocale();
+	// The web version accepts fewer formats, so it lists them with its own text.
+	if ( window.api.features.emptySubtitleKey ) document.querySelector( '.empty-sub' ).dataset.i18n = window.api.features.emptySubtitleKey;
+	applyTranslations( document );
+
+} finally {
+
+	document.documentElement.dataset.i18nReady = '';
+
+}
 
 const STORAGE_KEY = 'jxlpress-settings';
 const DECODED_EXTENSIONS = [ '.webp', '.avif', '.bmp', '.ico' ];

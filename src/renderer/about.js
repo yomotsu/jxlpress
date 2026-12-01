@@ -3,9 +3,17 @@
 import { getLocale, setLocale, t } from '../shared/i18n.mjs';
 import { applyTranslations } from './i18n-dom.mjs';
 
-setLocale( window.api.locale );
-document.documentElement.lang = getLocale();
-applyTranslations( document );
+try {
+
+	setLocale( window.api.locale );
+	document.documentElement.lang = getLocale();
+	applyTranslations( document );
+
+} finally {
+
+	document.documentElement.dataset.i18nReady = '';
+
+}
 
 const elements = {
 	version: document.querySelector( '#version' ),
