@@ -7,8 +7,19 @@ const repoRoot = dirname( fileURLToPath( import.meta.url ) );
 const rendererRoot = resolve( repoRoot, 'src/renderer' );
 const packageJson = JSON.parse( readFileSync( resolve( repoRoot, 'package.json' ), 'utf8' ) );
 const wasmDirectory = resolve( repoRoot, 'vendor/cjxl/wasm' );
+const webEntry = resolve( repoRoot, 'src/web/main.js' );
 const requiredWasmFiles = [ 'cjxl.mjs', 'cjxl.wasm', 'djxl.mjs', 'djxl.wasm' ];
 const nodeModuleShimId = '\0jxlpress-node-module-shim';
+
+function replaceRequired( html, target, replacement, description ) {
+
+	if ( ! html.includes( target ) ) {
+		throw new Error( `Could not replace ${ description } in renderer index.html.` );
+	}
+
+	return html.replace( target, replacement );
+
+}
 
 function nodeModuleShimPlugin() {
 
@@ -33,12 +44,14 @@ function nodeModuleShimPlugin() {
 function webBuildPlugin() {
 
 	let outputDirectory;
+	let isServe;
 
 	return {
 		name: 'jxlpress-web-build-files',
 		configResolved( config ) {
 
 			outputDirectory = resolve( config.root, config.build.outDir );
+			isServe = config.command === 'serve';
 
 		},
 		buildStart() {
@@ -55,10 +68,27 @@ function webBuildPlugin() {
 			order: 'pre',
 			handler( html ) {
 
-				return html
-					.replace( '<script type="module" src="renderer.js"></script>', '<script type="module" src="../web/main.js"></script>' )
-					.replace( "script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:" )
-					.replace( '<title>JXLPress</title>', '<title>JXLPress Web</title>' );
+				const webEntryUrl = isServe ? `/@fs${ webEntry }` : '../web/main.js';
+				let transformedHtml = replaceRequired(
+					html,
+					'<script type="module" src="renderer.js"></script>',
+					`<script type="module" src="${ webEntryUrl }"></script>`,
+					'the renderer script entry'
+				);
+				transformedHtml = replaceRequired(
+					transformedHtml,
+					"script-src 'self'",
+					"script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:",
+					'the Content Security Policy'
+				);
+				transformedHtml = replaceRequired(
+					transformedHtml,
+					'<title>JXLPress</title>',
+					'<title>JXLPress Web</title>',
+					'the page title'
+				);
+
+				return transformedHtml;
 
 			},
 
@@ -99,8 +129,5 @@ export default defineConfig( {
 	build: {
 		outDir: '../../dist-web',
 		emptyOutDir: true,
-		rollupOptions: {
-			external: [ /^node:/ ],
-		},
 	},
 } );
