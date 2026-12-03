@@ -294,6 +294,7 @@ input[type="checkbox"], input[type="radio"] {
 	&.-status {
 		box-sizing: border-box;
 		width: 120px;
+		text-align: center;
 	}
 
 	&.-actions {
@@ -327,6 +328,24 @@ input[type="checkbox"], input[type="radio"] {
 
 	&.-larger {
 		color: var( --error );
+	}
+}
+
+.FileTable__Transcoding {
+	display: block;
+	width: fit-content;
+	margin: 2px auto 0;
+	padding: 0 3px;
+	border: 1px solid color-mix( in srgb, var( --accent ) 35%, transparent );
+	border-radius: 999px;
+	color: var( --accent );
+	font-size: 10px;
+	font-weight: 600;
+	font-variant-numeric: normal;
+	line-height: 1.4;
+
+	&[hidden] {
+		display: none;
 	}
 }
 

@@ -542,7 +542,7 @@ function updatePreviewActionStates() {
 
 function renderRow( item ) {
 
-	const { row, select, name, dir, inputSize, outputSize, ratio, status, preview, reveal, remove } = item.dom;
+	const { row, select, name, dir, inputSize, outputSize, transcoding, ratio, status, preview, reveal, remove } = item.dom;
 	select.checked = item.checked;
 	row.classList.toggle( '-checked', item.checked );
 	name.textContent = fileName( item.path );
@@ -550,6 +550,7 @@ function renderRow( item ) {
 	dir.title = item.displayDir ?? parentPath( item.path );
 	inputSize.textContent = formatSize( item.inputSize ?? item.size );
 	outputSize.textContent = item.outputSize === null ? '—' : formatSize( item.outputSize );
+	transcoding.hidden = item.status !== 'done' || ! /\.jpe?g$/i.test( item.path );
 	const percent = item.outputSize !== null && ( item.inputSize ?? item.size ) > 0 ? item.outputSize / ( item.inputSize ?? item.size ) * 100 : null;
 	ratio.textContent = percent === null ? '—' : `${ percent.toFixed( 1 ) }%`;
 	ratio.classList.toggle( '-smaller', percent !== null && percent < 100 );
@@ -626,6 +627,7 @@ function addItem( file, { fromClipboard = false } = {} ) {
 			dir: row.querySelector( '.FileCell__Dir' ),
 			inputSize: row.querySelector( '.FileTable__RowInputSize' ),
 			outputSize: row.querySelector( '.FileTable__RowOutputSize' ),
+			transcoding: row.querySelector( '.FileTable__Transcoding' ),
 			ratio: row.querySelector( '.FileTable__RowRatio' ),
 			status: row.querySelector( '.Status' ),
 			preview: row.querySelector( '.FileTable__RowPreview' ),
