@@ -625,7 +625,8 @@ async function findDjxl( cjxlPath ) {
 
 }
 
-function resizeThumbnail( image ) {
+// Pass the source size when the image is the full original; OS thumbnails are already scaled down.
+function resizeThumbnail( image, sourceSize = true ) {
 
 	if ( ! image || image.isEmpty() ) return null;
 
@@ -635,7 +636,11 @@ function resizeThumbnail( image ) {
 	const resized = width >= height ? image.resize( { width: THUMBNAIL_SIZE, quality: 'good' } ) : image.resize( { height: THUMBNAIL_SIZE, quality: 'good' } );
 	if ( resized.isEmpty() ) return null;
 
-	return `data:image/png;base64,${ resized.toPNG().toString( 'base64' ) }`;
+	return {
+		dataUrl: `data:image/png;base64,${ resized.toPNG().toString( 'base64' ) }`,
+		width: sourceSize ? width : null,
+		height: sourceSize ? height : null,
+	};
 
 }
 
@@ -758,7 +763,7 @@ async function createThumbnail( filePath ) {
 		try {
 
 			const image = await nativeImage.createThumbnailFromPath( filePath, { width: THUMBNAIL_SIZE, height: THUMBNAIL_SIZE } );
-			return resizeThumbnail( image );
+			return resizeThumbnail( image, false );
 
 		} catch {
 

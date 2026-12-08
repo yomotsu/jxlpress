@@ -577,9 +577,17 @@ function loadThumbnail( item ) {
 
 	}
 
-	thumbnail.then( ( dataUrl ) => {
+	thumbnail.then( ( result ) => {
 
-		if ( ! dataUrl || rows.get( item.path ) !== item ) return;
+		if ( ! result || rows.get( item.path ) !== item ) return;
+
+		const { dataUrl, width, height } = result;
+		if ( width > 0 && height > 0 ) {
+
+			item.dom.dimensions.textContent = `w${ width } x h${ height }`;
+			item.dom.dimensions.hidden = false;
+
+		}
 
 		item.dom.thumbnailImage.addEventListener( 'load', () => {
 
@@ -626,6 +634,7 @@ function addItem( file, { fromClipboard = false } = {} ) {
 			name: row.querySelector( '.FileCell__Name' ),
 			dir: row.querySelector( '.FileCell__Dir' ),
 			inputSize: row.querySelector( '.FileTable__RowInputSize' ),
+			dimensions: row.querySelector( '.FileCell__Dimensions' ),
 			outputSize: row.querySelector( '.FileTable__RowOutputSize' ),
 			transcoding: row.querySelector( '.FileTable__Transcoding' ),
 			ratio: row.querySelector( '.FileTable__RowRatio' ),

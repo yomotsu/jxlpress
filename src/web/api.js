@@ -529,7 +529,7 @@ const api = {
 				return null;
 
 			}
-			return response.status === 'done' ? response.dataUrl : null;
+			return response.status === 'done' ? { dataUrl: response.dataUrl, width: response.width, height: response.height } : null;
 
 		} );
 

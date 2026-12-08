@@ -187,7 +187,7 @@ async function thumbnail( message, engine ) {
 		const context = canvas.getContext( '2d' );
 		context.drawImage( source, 0, 0, width, height );
 		const blob = await canvas.convertToBlob( { type: 'image/png' } );
-		return { status: 'done', dataUrl: await dataUrlFor( blob ) };
+		return { status: 'done', dataUrl: await dataUrlFor( blob ), width: source.width, height: source.height };
 
 	} finally {
 

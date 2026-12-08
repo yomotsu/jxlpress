@@ -404,6 +404,17 @@ input[type="checkbox"], input[type="radio"] {
 	text-overflow: ellipsis;
 }
 
+.FileCell__Dimensions {
+	display: block;
+	font-size: 10px;
+	color: var( --muted );
+	font-variant-numeric: tabular-nums;
+
+	&[hidden] {
+		display: none;
+	}
+}
+
 .Status {
 	font-size: 12px;
 
