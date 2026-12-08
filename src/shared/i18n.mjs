@@ -92,7 +92,7 @@ export const MESSAGES = {
 		'conflict.rename': '別名で保存（-1, -2…）',
 		'conflict.overwrite': '上書き',
 		'conflict.skip': 'スキップ',
-		'settings.reset': '設定を初期値に戻す',
+		'settings.reset': '設定をリセット',
 		'webNotice.privacy': '画像はブラウザ内で処理され、送信されません。',
 		'webNotice.desktopSpeed': 'デスクトップ版は 2〜5 倍速く変換できます。',
 		'webNotice.desktopSpeedThreaded': 'デスクトップ版は 1.5〜2 倍ほど速く変換できます。',

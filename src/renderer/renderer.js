@@ -1777,7 +1777,7 @@ async function initialize() {
 	const saved = savedValue && typeof savedValue === 'object' ? savedValue : {};
 	const appInfo = await window.api.appInfo();
 	currentAppVersion = appInfo.version;
-	elements.appVersion.textContent = `${ appInfo.name } ${ currentAppVersion }`;
+	elements.appVersion.textContent = `v${ currentAppVersion }`;
 	defaults = await window.api.defaultOptions();
 	cpuCount = await window.api.cpus().catch( () => 2 );
 	desktopOutputDir = await window.api.desktopPath();
@@ -1829,8 +1829,7 @@ async function initialize() {
 
 function renderUpdateStatus() {
 
-	// Shown only when a newer release exists; otherwise the corner keeps the plain version label.
-	elements.appVersion.hidden = Boolean( availableUpdate );
+	// Shown next to the version only when a newer release exists.
 	elements.updateLink.hidden = ! availableUpdate;
 	elements.updateLink.disabled = convertRunning;
 

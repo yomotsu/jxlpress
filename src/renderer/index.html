@@ -85,6 +85,13 @@
 
 		<aside class="Settings">
 
+			<header class="Brand">
+				<img class="Brand__Icon" src="assets/app-icon.png" alt="" width="20" height="20">
+				<h1 class="Brand__Title">JXLPress</h1>
+				<span class="Brand__Version" id="app-version"></span>
+				<button class="Button -link Brand__Update" id="update-link" type="button" hidden></button>
+			</header>
+
 			<section class="Settings__Section">
 				<h2 class="Settings__Heading" data-i18n="settings.quality">Quality</h2>
 
@@ -227,10 +234,6 @@
 			</section>
 
 			<button class="Button -ghost -wide Settings__Reset" id="reset-options" type="button" data-i18n="settings.reset">Reset Settings</button>
-			<div class="AppInfo">
-				<span class="Hint" id="app-version"></span>
-				<button class="Button -link" id="update-link" type="button" hidden></button>
-			</div>
 			<div class="WebNotice" id="web-notice" hidden>
 				<p data-i18n="webNotice.privacy">Images are processed in your browser and are never uploaded.</p>
 				<p id="web-notice-speed" data-i18n="webNotice.desktopSpeed">The desktop app converts 2–5× faster.</p>
