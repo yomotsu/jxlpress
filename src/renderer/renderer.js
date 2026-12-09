@@ -551,10 +551,11 @@ function renderRow( item ) {
 	inputSize.textContent = formatSize( item.inputSize ?? item.size );
 	outputSize.textContent = item.outputSize === null ? '—' : formatSize( item.outputSize );
 	transcoding.hidden = item.status !== 'done' || ! /\.jpe?g$/i.test( item.path );
-	const percent = item.outputSize !== null && ( item.inputSize ?? item.size ) > 0 ? item.outputSize / ( item.inputSize ?? item.size ) * 100 : null;
-	ratio.textContent = percent === null ? '—' : `${ percent.toFixed( 1 ) }%`;
-	ratio.classList.toggle( '-smaller', percent !== null && percent < 100 );
-	ratio.classList.toggle( '-larger', percent !== null && percent > 100 );
+	// Size change from the original: half the size is -50%, 1.3 times the size is +30%.
+	const change = item.outputSize !== null && ( item.inputSize ?? item.size ) > 0 ? ( item.outputSize / ( item.inputSize ?? item.size ) - 1 ) * 100 : null;
+	ratio.textContent = change === null ? '—' : `${ change > 0 ? '+' : '' }${ change.toFixed( 1 ) }%`;
+	ratio.classList.toggle( '-smaller', change !== null && change < 0 );
+	ratio.classList.toggle( '-larger', change !== null && change > 0 );
 	status.textContent = t( STATUS_LABELS[ item.status ] );
 	status.className = `Status -${ item.status }`;
 	status.title = item.status === 'error' ? [ item.message, item.command ].filter( Boolean ).join( '\n' ) : '';
